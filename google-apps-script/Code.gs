@@ -34,17 +34,25 @@ var CONFIG = {
 
   MAX_PAX: 10,                                // must match rsvp.maxPax in config.js
   CAPACITY: 500,                              // total attendees across ALL RSVPs (must match rsvp.capacity)
-  DEADLINE_ISO: "2027-05-29T23:59:59+08:00",  // must match rsvp.deadlineISO in config.js
+  DEADLINE_ISO: "2027-07-14T23:59:59+08:00",  // must match rsvp.deadlineISO in config.js (1 month before wedding)
   MAX_NAME_LENGTH: 80,
+  MAX_EMAIL_LENGTH: 254,
   MAX_MESSAGE_LENGTH: 500,
 
   BUFFER_RATE: 0.10,               // 10% extra seats suggested for planning
   CURRENCY_FORMAT: '"RM" #,##0.00' // change to your currency if needed
 };
 
+// Column order stays compatible with older Sheets. Email/Email Key were
+// appended after Name Key so existing Summary formulas keep working.
 var RSVP_HEADERS = [
-  "Timestamp", "Name", "Attending", "Number Attending", "Message", "Name Key"
+  "Timestamp", "Name", "Attending", "Number Attending", "Message", "Name Key",
+  "Email", "Email Key"
 ];
+
+var COL_NAME_KEY = 6;   // column F (1-based)
+var COL_EMAIL = 7;      // column G (1-based)
+var COL_EMAIL_KEY = 8;  // column H (1-based)
 
 /* ----------------------------------------------------------------------------
    ONE-TIME SETUP
@@ -79,13 +87,17 @@ function doGet(e) {
       capacity: CONFIG.CAPACITY,
       remaining: Math.max(0, CONFIG.CAPACITY - attending)
     };
-    var callback = String(p.callback || "").trim();
-    if (/^[A-Za-z_$][0-9A-Za-z_$]{0,63}$/.test(callback)) {
-      return ContentService
-        .createTextOutput(callback + "(" + JSON.stringify(status) + ");")
-        .setMimeType(ContentService.MimeType.JAVASCRIPT);
+    return jsonOrJsonp_(status, p.callback);
+  }
+
+  // Public duplicate-email check used by the invitation page (JSONP). Only
+  // reports whether the email is already reserved; never returns guest data.
+  if (p.action === "checkEmail") {
+    var email = cleanEmail_(p.email);
+    if (!isValidEmail_(email)) {
+      return jsonOrJsonp_({ ok: false, error: "invalid_email", exists: false }, p.callback);
     }
-    return json_(status);
+    return jsonOrJsonp_({ ok: true, exists: emailExists_(email) }, p.callback);
   }
 
   // Health check only — never exposes guest data.
@@ -109,6 +121,9 @@ function doPost(e) {
 
     var name = cleanName_(p.name);
     if (!name) return json_({ ok: false, error: "invalid_name" });
+
+    var email = cleanEmail_(p.email);
+    if (!isValidEmail_(email)) return json_({ ok: false, error: "invalid_email" });
 
     var attending = String(p.attending || "").trim();
     if (attending !== "Yes" && attending !== "No") {
@@ -137,22 +152,39 @@ function doPost(e) {
     try {
       var ss = getSpreadsheet_();
       var sheet = ensureRsvpSheet_(ss);
-      var key = name.toLowerCase();
+      var nameKey = name.toLowerCase();
+      var emailKey = email.toLowerCase();
       var targetRow = 0;
+      var emailRow = 0;
       var otherAttending = 0;
 
       var lastRow = sheet.getLastRow();
       if (lastRow >= 2) {
-        var rows = sheet.getRange(2, 1, lastRow - 1, 6).getValues();
+        var rows = sheet.getRange(2, 1, lastRow - 1, RSVP_HEADERS.length).getValues();
         for (var i = 0; i < rows.length; i++) {
-          var rowKey = String(rows[i][5]).trim().toLowerCase();
-          if (rowKey === key) {
+          var rowKey = String(rows[i][COL_NAME_KEY - 1] || "").trim().toLowerCase();
+          var rowEmailKey = String(rows[i][COL_EMAIL_KEY - 1] || "").trim().toLowerCase();
+          if (rowKey === nameKey) {
             targetRow = i + 2; // same guest updates this row; old pax is replaced
           } else {
             var rowPax = Number(rows[i][3]);
             if (isFinite(rowPax) && rowPax > 0) otherAttending += rowPax;
           }
+          if (rowEmailKey && rowEmailKey === emailKey) {
+            emailRow = i + 2;
+          }
         }
+      }
+
+      // One RSVP per email address. A guest changing their own response via
+      // the "Change my response" button (edit=1) may update the same row;
+      // any other duplicate email is rejected. Declines also need an email.
+      if (emailRow > 0) {
+        var editingOwnRow = String(p.edit || "") === "1" && targetRow > 0 && targetRow === emailRow;
+        if (!editingOwnRow) {
+          return json_({ ok: false, error: "email_exists" });
+        }
+        targetRow = emailRow;
       }
 
       // Enforce the total-attendee limit. Declines (pax 0) and reductions that
@@ -162,7 +194,7 @@ function doPost(e) {
       }
 
       var now = new Date();
-      var rowValues = [now, name, attending, pax, message, key];
+      var rowValues = [now, name, attending, pax, message, nameKey, email, emailKey];
       var wasUpdate = targetRow > 0;
 
       if (wasUpdate) {
@@ -195,22 +227,40 @@ function ensureRsvpSheet_(ss) {
 
   if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, RSVP_HEADERS.length).setValues([RSVP_HEADERS]);
-    sheet.getRange(1, 1, 1, RSVP_HEADERS.length)
-      .setFontWeight("bold")
-      .setFontColor("#ffffff")
-      .setBackground("#1f3d2f")
-      .setVerticalAlignment("middle");
-    sheet.setRowHeight(1, 30);
-    sheet.setFrozenRows(1);
-    sheet.setColumnWidth(1, 175);
-    sheet.setColumnWidth(2, 220);
-    sheet.setColumnWidth(3, 95);
-    sheet.setColumnWidth(4, 150);
-    sheet.setColumnWidth(5, 360);
-    sheet.setColumnWidth(6, 220);
-    sheet.hideColumns(6); // internal "Name Key" column (used for updates)
+    styleHeaderRow_(sheet, 1, RSVP_HEADERS.length);
+  } else {
+    // Older sheets had 6 columns; add the Email / Email Key headers without
+    // touching existing rows or the Summary/Budget formulas that reference it.
+    var headers = sheet.getRange(1, 1, 1, RSVP_HEADERS.length).getValues()[0] || [];
+    if (String(headers[COL_EMAIL - 1] || "").trim() !== "Email" ||
+        String(headers[COL_EMAIL_KEY - 1] || "").trim() !== "Email Key") {
+      sheet.getRange(1, COL_EMAIL, 1, 2).setValues([["Email", "Email Key"]]);
+      styleHeaderRow_(sheet, COL_EMAIL, 2);
+    }
   }
+
+  sheet.setRowHeight(1, 30);
+  sheet.setFrozenRows(1);
+  sheet.setColumnWidth(1, 175);
+  sheet.setColumnWidth(2, 220);
+  sheet.setColumnWidth(3, 95);
+  sheet.setColumnWidth(4, 150);
+  sheet.setColumnWidth(5, 360);
+  sheet.setColumnWidth(6, 220);
+  sheet.setColumnWidth(7, 250);
+  sheet.setColumnWidth(8, 250);
+  // Hidden internal matching keys (used for updates + duplicate detection).
+  sheet.hideColumns(COL_NAME_KEY);
+  sheet.hideColumns(COL_EMAIL_KEY);
   return sheet;
+}
+
+function styleHeaderRow_(sheet, col, width) {
+  sheet.getRange(1, col, 1, width)
+    .setFontWeight("bold")
+    .setFontColor("#ffffff")
+    .setBackground("#1f3d2f")
+    .setVerticalAlignment("middle");
 }
 
 function buildSummarySheet_(ss) {
@@ -399,6 +449,47 @@ function cleanName_(value) {
     s = s.substring(0, CONFIG.MAX_NAME_LENGTH).trim();
   }
   return s;
+}
+
+function cleanEmail_(value) {
+  var s = String(value == null ? "" : value)
+    .replace(/[\u0000-\u001F\u007F]/g, "")
+    .trim()
+    .toLowerCase();
+  if (s.length > CONFIG.MAX_EMAIL_LENGTH) {
+    s = s.substring(0, CONFIG.MAX_EMAIL_LENGTH).trim();
+  }
+  return s;
+}
+
+function isValidEmail_(email) {
+  return !!email &&
+    email.length <= CONFIG.MAX_EMAIL_LENGTH &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function emailExists_(email) {
+  var ss = getSpreadsheet_();
+  var sheet = ss.getSheetByName(CONFIG.RSVP_SHEET);
+  if (!sheet) return false;
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return false;
+  var values = sheet.getRange(2, COL_EMAIL_KEY, lastRow - 1, 1).getValues();
+  var wanted = String(email || "").trim().toLowerCase();
+  for (var i = 0; i < values.length; i++) {
+    if (String(values[i][0] || "").trim().toLowerCase() === wanted) return true;
+  }
+  return false;
+}
+
+function jsonOrJsonp_(obj, callback) {
+  var cb = String(callback || "").trim();
+  if (/^[A-Za-z_$][0-9A-Za-z_$]{0,63}$/.test(cb)) {
+    return ContentService
+      .createTextOutput(cb + "(" + JSON.stringify(obj) + ");")
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return json_(obj);
 }
 
 function json_(obj) {

@@ -14,20 +14,22 @@
 
 window.WEDDING_CONFIG = {
   couple: {
-    groom: "Fauzan",                 // TODO: replace (sample placeholder)
-    bride: "Afiqah",                 // TODO: replace (sample placeholder)
-    hashtag: "#FauzanAndAfiqah",     // optional; set to "" to hide
+    groom: "Fauzan",
+    bride: "Afiqah",
+    hashtag: "#FauzanAndAfiqah", // optional; set to "" to hide
   },
 
   wedding: {
-    // TODO: replace with your real start/end time (Malaysia offset +08:00)
-    dateISO: "2027-08-14T11:00:00+08:00", // date confirmed: Saturday, 14 August 2027
+    // Confirmed: Saturday, 14 August 2027, 11:00 AM – 4:00 PM (Malaysia time)
+    dateISO: "2027-08-14T11:00:00+08:00",
     // Used only for the "Add to calendar" link
     endISO: "2027-08-14T16:00:00+08:00",
     timeZone: "Asia/Kuala_Lumpur",
 
-    venueName: "Dewan Perkahwinan [Nama Dewan]",          // TODO
-    venueAddress: "[Alamat penuh dewan], [Poskod] [Bandar], [Negeri]", // TODO
+    venueName: "Dewan Perkahwinan [Nama Dewan]",          // TODO: venue still to be confirmed
+    // Used only to build the map pin/search link and calendar entry; it is not
+    // shown as text on the page (the page shows just the map).
+    venueAddress: "[Alamat penuh dewan], [Poskod] [Bandar], [Negeri]", // TODO: venue still to be confirmed
     // Short place name shown on the WhatsApp/QR share image, e.g. "Shah Alam, Selangor".
     // Empty = use the venue name when it is real, otherwise "Malaysia".
     locationShort: "",
@@ -45,8 +47,9 @@ window.WEDDING_CONFIG = {
     // Google Apps Script Web App URL (ends with /exec)
     endpoint: "https://script.google.com/macros/s/AKfycbwJi2NSw4NAcNnaj6FouZl1q27Z0sBzoYcFmYhoxauB8PuznAQbv87hBi2uzfSHbUA8oA/exec",
 
-    // TODO: RSVP closing date/time; set to "" for no deadline.
-    deadlineISO: "2027-05-29T23:59:59+08:00",
+    // RSVP closes 1 month before the wedding: Wednesday, 14 July 2027.
+    // Set to "" for no deadline (and update DEADLINE_ISO in Code.gs too).
+    deadlineISO: "2027-07-14T23:59:59+08:00",
 
     maxPax: 10,         // maximum guests in ONE RSVP (including the guest)
     capacity: 500,      // TOTAL attendees allowed across all RSVPs; when reached the form closes

@@ -66,6 +66,8 @@
   var endDate = parseDate(wedding.endISO);
   var venueName = String(wedding.venueName || "").trim();
   var venueAddress = String(wedding.venueAddress || "").trim();
+  var placeholderPattern = /\[[^\]]*\]|TODO|sample placeholder/i;
+  var venueIsPlaceholder = !venueName || placeholderPattern.test(venueName);
 
   var fullNames = [groom, bride].filter(Boolean).join(" & ");
   var dateLine = startDate
@@ -92,7 +94,7 @@
   setText("brideName", bride);
   setText("heroIntro", copy.intro || "");
   setText("heroDate", dateLine);
-  setText("heroVenue", venueName);
+  setText("heroVenue", venueIsPlaceholder ? "" : venueName);
   setText("heroCta", copy.heroCta || "RSVP");
 
   setText("detailDate", dateLine);
@@ -103,13 +105,13 @@
       : startTime + " onwards");
   }
 
-  setText("venueName", venueName);
-  setText("venueAddress", venueAddress);
+  // The address is intentionally not shown as text; only the map is displayed.
+  setText("venueName", venueIsPlaceholder ? "Venue details coming soon" : venueName);
 
   // Map section: pinned Google Map embed + Google Maps / Waze / Apple Maps links.
   var mapQuery = String(wedding.mapQuery || "").trim() ||
     [venueName, venueAddress].filter(Boolean).join(", ");
-  var mapIsPlaceholder = !mapQuery || /\[[^\]]*\]|TODO|sample placeholder/i.test(mapQuery);
+  var mapIsPlaceholder = !mapQuery || placeholderPattern.test(mapQuery);
   var mapZoom = parseInt(wedding.mapZoom, 10);
   if (!isFinite(mapZoom) || mapZoom < 1) mapZoom = 16;
   if (mapZoom > 21) mapZoom = 21;
@@ -185,7 +187,7 @@
         text: "Wedding of " + fullNames,
         dates: gcalDate(startDate) + "/" + gcalDate(calEnd),
         details: copy.intro || "We would be honoured to celebrate with you.",
-        location: [venueName, venueAddress].filter(Boolean).join(", "),
+        location: venueIsPlaceholder ? "" : [venueName, venueAddress].filter(Boolean).join(", "),
       });
       calendarLink.href = "https://calendar.google.com/calendar/render?" + calParams.toString();
     } else {
@@ -270,6 +272,7 @@
   var submitBtn = $("rsvpSubmit");
   var statusEl = $("formStatus");
   var nameInput = $("guestName");
+  var emailInput = $("guestEmail");
   var messageInput = $("guestMessage");
   var paxSelect = $("guestPax");
   var paxField = $("paxField");
@@ -361,17 +364,17 @@
     } catch (err) { /* older browsers */ }
   }
 
-  // Ask the Apps Script backend for the public capacity status using JSONP
-  // (a script tag can read cross-origin replies that fetch() cannot).
-  var capacityCheckCount = 0;
-  function requestCapacityStatus(callback, timeoutMs) {
+  // Ask the Apps Script backend using JSONP (a script tag can read cross-origin
+  // replies that fetch() cannot). Used for capacity and duplicate-email checks.
+  var jsonpCount = 0;
+  function requestJsonp(action, params, callback, timeoutMs) {
     var endpoint = String(rsvp.endpoint || "").trim();
     if (!ENDPOINT_PATTERN.test(endpoint)) {
       if (typeof callback === "function") callback(new Error("no_endpoint"), null);
       return;
     }
 
-    var callbackName = "__weddingCapacity" + Date.now() + "_" + (++capacityCheckCount);
+    var callbackName = "__weddingRsvp" + Date.now() + "_" + (++jsonpCount);
     var script = document.createElement("script");
     var timer = null;
     var finished = false;
@@ -386,13 +389,33 @@
     }
 
     window[callbackName] = function (data) { finish(null, data || null); };
-    script.onerror = function () { finish(new Error("capacity_check_failed"), null); };
-    script.src = endpoint +
-      "?action=capacity&callback=" + encodeURIComponent(callbackName) +
-      "&_=" + Date.now();
-    timer = setTimeout(function () { finish(new Error("capacity_check_timeout"), null); },
+    script.onerror = function () { finish(new Error(action + "_check_failed"), null); };
+    var url = endpoint + "?action=" + encodeURIComponent(action);
+    if (params) {
+      Object.keys(params).forEach(function (key) {
+        url += "&" + encodeURIComponent(key) + "=" + encodeURIComponent(params[key]);
+      });
+    }
+    script.src = url + "&callback=" + encodeURIComponent(callbackName) + "&_=" + Date.now();
+    timer = setTimeout(function () { finish(new Error(action + "_check_timeout"), null); },
       timeoutMs || 6000);
     (document.body || document.head || document.documentElement).appendChild(script);
+  }
+
+  function requestCapacityStatus(callback, timeoutMs) {
+    requestJsonp("capacity", null, callback, timeoutMs);
+  }
+
+  function requestEmailStatus(email, callback, timeoutMs) {
+    requestJsonp("checkEmail", { email: email }, callback, timeoutMs);
+  }
+
+  function normalizeEmail(value) {
+    return String(value || "").trim().toLowerCase();
+  }
+
+  function isValidEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
   }
 
   var deadlinePassedAtLoad = !!(deadline && Date.now() > deadline.getTime());
@@ -424,6 +447,12 @@
     setFieldError(nameInput, "nameError", "");
     setStatus("");
   });
+  if (emailInput) {
+    emailInput.addEventListener("input", function () {
+      setFieldError(emailInput, "emailError", "");
+      setStatus("");
+    });
+  }
   paxSelect.addEventListener("change", function () {
     setFieldError(paxSelect, "paxError", "");
   });
@@ -432,8 +461,11 @@
   });
 
   var submitLabel = "Send RSVP";
+  var isEditing = false;
+  var lastSubmitted = null;
 
-  function showSuccess(name, attending, pax) {
+  function showSuccess(name, email, attending, pax) {
+    lastSubmitted = { name: name, email: email };
     form.hidden = true;
     if (successPanel) {
       successPanel.hidden = false;
@@ -457,6 +489,7 @@
     }
     submitLabel = "Update RSVP";
     submitBtn.textContent = submitLabel;
+    isEditing = false;
   }
 
   form.addEventListener("submit", function (event) {
@@ -474,6 +507,7 @@
     if (websiteInput && websiteInput.value.trim() !== "") return;
 
     var name = nameInput.value.replace(/\s+/g, " ").trim();
+    var email = emailInput ? normalizeEmail(emailInput.value) : "";
     var attending = attendingValue();
     var pax = attending === "Yes" ? parseInt(paxSelect.value, 10) : 0;
     var message = messageInput.value.trim();
@@ -481,6 +515,13 @@
     var valid = true;
     if (!name) {
       setFieldError(nameInput, "nameError", "Please enter your name.");
+      valid = false;
+    }
+    if (!email) {
+      setFieldError(emailInput, "emailError", "Please enter your email address.");
+      valid = false;
+    } else if (!isValidEmail(email)) {
+      setFieldError(emailInput, "emailError", "Please enter a valid email address.");
       valid = false;
     }
     if (attending === "Yes" && (!isFinite(pax) || pax < 1 || pax > maxPax)) {
@@ -499,12 +540,23 @@
       return;
     }
 
+    var editingSubmission = isEditing;
+    var sameAsLast = !!(editingSubmission && lastSubmitted &&
+      lastSubmitted.name === name && lastSubmitted.email === email);
+
     var params = new URLSearchParams();
     params.set("name", name);
+    params.set("email", email);
     params.set("attending", attending);
     params.set("pax", attending === "Yes" ? String(pax) : "0");
     params.set("message", message);
+    params.set("edit", editingSubmission ? "1" : "0");
     params.set("website", "");
+
+    function resetSubmitButton() {
+      submitBtn.disabled = false;
+      submitBtn.textContent = submitLabel;
+    }
 
     function sendRsvp() {
       submitBtn.disabled = true;
@@ -521,14 +573,39 @@
         body: params,
         signal: controller ? controller.signal : undefined,
       }).then(function () {
-        showSuccess(name, attending, pax);
+        showSuccess(name, email, attending, pax);
       }).catch(function () {
         setStatus("We couldn't send your RSVP. Please check your connection and try again.");
       }).then(function () {
         if (timeoutId) clearTimeout(timeoutId);
-        submitBtn.disabled = false;
-        submitBtn.textContent = submitLabel;
+        resetSubmitButton();
       });
+    }
+
+    // Reject an email that already has an RSVP in the Sheet. The same guest
+    // changing their own response (same name + email) is allowed through.
+    function checkDuplicateEmail(next) {
+      if (sameAsLast) {
+        next();
+        return;
+      }
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Checking...";
+      requestEmailStatus(email, function (err, data) {
+        if (err || !data || data.ok === false) {
+          resetSubmitButton();
+          setStatus("We couldn't check your email. Please check your connection and try again.");
+          return;
+        }
+        if (data.exists) {
+          resetSubmitButton();
+          setFieldError(emailInput, "emailError", "This email has already reserved.");
+          setStatus("You've already reserved with this email. Each email can only be used for one RSVP.");
+          try { emailInput.focus(); } catch (err1) { /* older browsers */ }
+          return;
+        }
+        next();
+      }, 6000);
     }
 
     // Always check the backend first. Besides enforcing the capacity, this
@@ -538,39 +615,36 @@
     submitBtn.textContent = "Checking...";
     requestCapacityStatus(function (err, data) {
       if (err || !data) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = submitLabel;
+        resetSubmitButton();
         setStatus("We couldn't reach the RSVP service. Please check your connection and try again.");
         return;
       }
       if (data.full) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = submitLabel;
         if (attending === "Yes") {
           showClosed("capacity");
-        } else {
-          // Declines are still welcome once full.
-          sendRsvp();
+          return;
         }
+        // Declines are still welcome once full (email must still be unique).
+        checkDuplicateEmail(sendRsvp);
         return;
       }
       if (attending === "Yes") {
         var remaining = parseInt(data.remaining, 10);
         if (isFinite(remaining) && remaining >= 0 && pax > remaining) {
-          submitBtn.disabled = false;
-          submitBtn.textContent = submitLabel;
+          resetSubmitButton();
           setStatus("Sorry, only " + remaining + " seat" + (remaining === 1 ? "" : "s") +
             " remaining. Please choose " + remaining + " or fewer.");
           return;
         }
       }
-      sendRsvp();
+      checkDuplicateEmail(sendRsvp);
     }, 6000);
   });
 
   var editBtn = $("editRsvpBtn");
   if (editBtn) {
     editBtn.addEventListener("click", function () {
+      isEditing = true;
       if (successPanel) successPanel.hidden = true;
       form.hidden = false;
       setStatus("Change anything you like, then press Update RSVP.", true);

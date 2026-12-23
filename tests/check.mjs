@@ -95,6 +95,8 @@ if (rsvp.deadlineISO) {
   const deadline = new Date(rsvp.deadlineISO);
   check("config.rsvp.deadlineISO is a valid date", !isNaN(deadline.getTime()));
   check("RSVP deadline is before the wedding date", deadline < start);
+  check("RSVP deadline is 14 July 2027 (one month before the wedding)",
+    rsvp.deadlineISO === "2027-07-14T23:59:59+08:00", rsvp.deadlineISO);
 }
 
 const endpoint = String(rsvp.endpoint || "").trim();
@@ -182,6 +184,27 @@ check("app.js builds Google Maps search, Waze and Apple Maps links",
   /https:\/\/maps\.apple\.com\/\?q=/.test(appSrc));
 check("styles.css styles the embedded map and pending placeholder",
   /\.map-card__frame\s*\{/.test(css) && /\.map-pending\s*\{/.test(css));
+check("the venue address is not displayed as page text (map only)",
+  !/id="venueAddress"/.test(html) && !/setText\("venueAddress"/.test(appSrc) &&
+  !/map-card__caption/.test(html));
+check("page also has a map pending placeholder when the venue is not set",
+  /id="mapPending"/.test(html) && /Venue map coming soon/.test(html));
+
+/* ----------------------------- RSVP email -------------------------------- */
+
+check("RSVP form has a required email field",
+  /<input[^>]+id="guestEmail"[^>]+type="email"[^>]+required/.test(html) &&
+  /<label[^>]+for="guestEmail"/.test(html));
+check("app.js validates and sends the email, and checks duplicates via JSONP",
+  /id="guestEmail"/.test(html) && /requestEmailStatus/.test(appSrc) &&
+  /action=" \+ encodeURIComponent\(action\)/.test(appSrc) &&
+  /params\.set\("email", email\)/.test(appSrc) &&
+  /already reserved/.test(appSrc));
+check("app.js includes the change-response edit flag",
+  /params\.set\("edit", editingSubmission \? "1" : "0"\)/.test(appSrc));
+check("Code.gs defines email helpers and duplicate check",
+  /action === "checkEmail"/.test(gas) && /email_exists/.test(gas) &&
+  /invalid_email/.test(gas) && /COL_EMAIL_KEY/.test(gas));
 
 /* ------------------ config.js <-> Code.gs consistency ----------------- */
 
@@ -200,7 +223,7 @@ check("Code.gs CAPACITY matches config.js rsvp.capacity",
   !!gasCapacity && Number(gasCapacity[1]) === capacity,
   gasCapacity ? `Code.gs=${gasCapacity[1]}, config.js=${capacity}` : "CAPACITY not found in Code.gs");
 
-for (const fn of ["setup", "doGet", "doPost", "ensureRsvpSheet_", "buildSummarySheet_", "buildBudgetSheet_", "json_"]) {
+for (const fn of ["setup", "doGet", "doPost", "ensureRsvpSheet_", "styleHeaderRow_", "buildSummarySheet_", "buildBudgetSheet_", "cleanEmail_", "isValidEmail_", "emailExists_", "jsonOrJsonp_", "json_"]) {
   check("Code.gs defines " + fn, new RegExp("function\\s+" + fn + "\\s*\\(").test(gas));
 }
 check("Code.gs has the hidden honeypot check", /website/.test(gas) && /Honeypot/.test(gas));
@@ -357,8 +380,9 @@ try {
   const rsvpSheet = mock.sheets.find((s) => s.name === "RSVPs");
   const summarySheet = mock.sheets.find((s) => s.name === "Summary");
   const budgetSheet = mock.sheets.find((s) => s.name === "Budget");
-  check("setup creates RSVPs sheet with headers",
-    !!rsvpSheet && rsvpSheet.data[0][0] === "Timestamp" && rsvpSheet.data[0][5] === "Name Key");
+  check("setup creates RSVPs sheet with headers (including email columns)",
+    !!rsvpSheet && rsvpSheet.data[0][0] === "Timestamp" && rsvpSheet.data[0][5] === "Name Key" &&
+    rsvpSheet.data[0][6] === "Email" && rsvpSheet.data[0][7] === "Email Key");
   check("setup creates Summary and Budget sheets", !!summarySheet && !!budgetSheet);
   const summaryText = JSON.stringify(summarySheet ? summarySheet.data : []);
   const budgetText = JSON.stringify(budgetSheet ? budgetSheet.data : []);
@@ -394,52 +418,108 @@ try {
   check("invalid JSONP callback falls back to plain JSON (no injection)",
     badCb.text.startsWith("{") && !badCb.text.includes("alert"));
 
+  const checkBefore = JSON.parse(mock.gas.doGet({ parameter: { action: "checkEmail", email: "nobody@example.com" } }).text);
+  check("doGet checkEmail reports unreserved email as exists=false",
+    checkBefore.ok === true && checkBefore.exists === false);
+  const checkInvalid = JSON.parse(mock.gas.doGet({ parameter: { action: "checkEmail", email: "not-an-email" } }).text);
+  check("doGet checkEmail rejects invalid emails without exposing data",
+    checkInvalid.ok === false && checkInvalid.error === "invalid_email" && checkInvalid.exists === false);
+  const checkJsonp = mock.gas.doGet({ parameter: { action: "checkEmail", email: "Nobody@Example.com", callback: "emailCb" } });
+  check("doGet checkEmail supports JSONP with a valid callback",
+    /^emailCb\(\{.*\}\);$/.test(checkJsonp.text) && checkJsonp.mime === "application/javascript" &&
+    checkJsonp.text.includes('"exists":false'));
+
   function post(params) {
     return JSON.parse(mock.gas.doPost({ parameter: params }).text);
   }
 
-  let res = post({ name: "  Siti   Aminah  ", attending: "Yes", pax: "3", message: "Can't wait!", website: "" });
+  let res = post({ name: "  Siti   Aminah  ", email: "  Siti@Example.COM ", attending: "Yes", pax: "3", message: "Can't wait!", website: "" });
   check("valid RSVP is accepted", res.ok === true && res.pax === 3 && res.updated === false);
   const afterAdd = rsvpSheet.getLastRow();
-  check("RSVP row is appended with normalised name and values",
+  check("RSVP row is appended with normalised name, email and values",
     afterAdd >= 2 && rsvpSheet.data[1][1] === "Siti Aminah" && rsvpSheet.data[1][2] === "Yes" &&
-    rsvpSheet.data[1][3] === 3 && rsvpSheet.data[1][5] === "siti aminah");
+    rsvpSheet.data[1][3] === 3 && rsvpSheet.data[1][5] === "siti aminah" &&
+    rsvpSheet.data[1][6] === "siti@example.com" && rsvpSheet.data[1][7] === "siti@example.com");
 
-  res = post({ name: "siti aminah", attending: "Yes", pax: "2", message: "Changed plans", website: "" });
-  check("same name updates the existing row instead of duplicating", res.ok === true && res.updated === true && rsvpSheet.data.length === 1 + 1 && rsvpSheet.data[1][3] === 2);
+  const checkAfter = mock.gas.doGet({ parameter: { action: "checkEmail", email: "SITI@example.com", callback: "cb2" } });
+  check("doGet checkEmail finds an existing email (case-insensitive)",
+    /^cb2\(\{.*"exists":true.*\}\);$/.test(checkAfter.text));
 
-  res = post({ name: "Budi", attending: "No", pax: "99", message: "", website: "" });
+  res = post({ name: "Other Guest", email: "siti@example.com", attending: "Yes", pax: "2", message: "", website: "" });
+  check("duplicate email with a different name is rejected",
+    res.ok === false && res.error === "email_exists" && rsvpSheet.getLastRow() === 2);
+
+  res = post({ name: "siti aminah", email: "siti@example.com", attending: "Yes", pax: "2", message: "Changed plans", website: "" });
+  check("duplicate email without the change-response flag is rejected",
+    res.ok === false && res.error === "email_exists" && rsvpSheet.data[1][3] === 3);
+
+  res = post({ name: "siti aminah", email: "siti@example.com", attending: "Yes", pax: "2", message: "Changed plans", edit: "1", website: "" });
+  check("same guest can update their own row via Change my response",
+    res.ok === true && res.updated === true && rsvpSheet.data.length === 1 + 1 && rsvpSheet.data[1][3] === 2 &&
+    rsvpSheet.data[1][6] === "siti@example.com");
+
+  res = post({ name: "Budi", email: "budi@example.com", attending: "No", pax: "99", message: "", website: "" });
   check("decline is stored with 0 attending", res.ok === true && rsvpSheet.getLastRow() === 3 && rsvpSheet.data[2][2] === "No" && rsvpSheet.data[2][3] === 0);
 
-  res = post({ name: "Bot", attending: "Yes", pax: "2", message: "", website: "http://spam.example" });
+  res = post({ name: "Bot", email: "bot@example.com", attending: "Yes", pax: "2", message: "", website: "http://spam.example" });
   check("honeypot submissions are silently dropped", res.ok === true && rsvpSheet.getLastRow() === 3);
 
-  res = post({ name: "   ", attending: "Yes", pax: "2", message: "", website: "" });
+  res = post({ name: "   ", email: "noname@example.com", attending: "Yes", pax: "2", message: "", website: "" });
   check("blank name is rejected", res.ok === false && res.error === "invalid_name");
 
-  res = post({ name: "Ali", attending: "Yes", pax: "0", message: "", website: "" });
+  res = post({ name: "No Email", attending: "Yes", pax: "2", message: "", website: "" });
+  check("missing email is rejected", res.ok === false && res.error === "invalid_email");
+
+  res = post({ name: "Bad Email", email: "not-an-email", attending: "Yes", pax: "2", message: "", website: "" });
+  check("invalid email is rejected", res.ok === false && res.error === "invalid_email");
+
+  res = post({ name: "Ali", email: "ali@example.com", attending: "Yes", pax: "0", message: "", website: "" });
   check("pax below 1 is rejected", res.ok === false && res.error === "invalid_pax");
 
-  res = post({ name: "Ali", attending: "Yes", pax: String(maxPax + 1), message: "", website: "" });
+  res = post({ name: "Ali", email: "ali@example.com", attending: "Yes", pax: String(maxPax + 1), message: "", website: "" });
   check("pax above MAX_PAX is rejected", res.ok === false && res.error === "invalid_pax");
 
-  res = post({ name: "Ali", attending: "Yes", pax: "2abc", message: "", website: "" });
+  res = post({ name: "Ali", email: "ali@example.com", attending: "Yes", pax: "2abc", message: "", website: "" });
   check("non-numeric pax is rejected", res.ok === false && res.error === "invalid_pax");
 
-  res = post({ name: "Ali", attending: "Maybe", pax: "1", message: "", website: "" });
+  res = post({ name: "Ali", email: "ali@example.com", attending: "Maybe", pax: "1", message: "", website: "" });
   check("invalid attending value is rejected", res.ok === false && res.error === "invalid_attending");
 
-  res = post({ name: "Ali", attending: "Yes", pax: "2", message: "x".repeat(900), website: "" });
+  res = post({ name: "Ali", email: "ali@example.com", attending: "Yes", pax: "2", message: "x".repeat(900), website: "" });
   check("over-long message is truncated to 500 chars", res.ok === true && rsvpSheet.data.at(-1)[4].length === 500);
 
   // Deadline must be enforced server-side too (not just hidden by the page).
   var savedDeadline = mock.gas.CONFIG.DEADLINE_ISO;
   mock.gas.CONFIG.DEADLINE_ISO = "2020-01-01T00:00:00+08:00";
-  res = post({ name: "Late Guest", attending: "Yes", pax: "1", message: "", website: "" });
+  res = post({ name: "Late Guest", email: "late@example.com", attending: "Yes", pax: "1", message: "", website: "" });
   check("submissions after the deadline are rejected", res.ok === false && res.error === "closed");
   mock.gas.CONFIG.DEADLINE_ISO = savedDeadline;
 } catch (err) {
   failures.push("Code.gs mock run failed: " + err.stack);
+}
+
+/* ------------------------ old sheet migration ------------------------ */
+
+try {
+  const oldMock = makeGasSandbox();
+  const oldSheet = oldMock.ss.insertSheet("RSVPs");
+  oldSheet.data.push(["Timestamp", "Name", "Attending", "Number Attending", "Message", "Name Key"]);
+  oldSheet.data.push([new Date(), "Old Guest", "Yes", 2, "Existing response", "old guest"]);
+  oldMock.gas.setup();
+  const migratedHeaders = oldSheet.data[0];
+  check("older 6-column RSVPs sheet gets Email/Email Key headers added",
+    migratedHeaders[0] === "Timestamp" && migratedHeaders[5] === "Name Key" &&
+    migratedHeaders[6] === "Email" && migratedHeaders[7] === "Email Key");
+  check("older rows and existing Summary references are preserved",
+    oldSheet.data[1][1] === "Old Guest" && oldSheet.data[1][3] === 2 &&
+    JSON.stringify(oldMock.sheets.find((s) => s.name === "Summary").data).includes("'RSVPs'!C2:C"));
+  const migratedPost = JSON.parse(oldMock.gas.doPost({
+    parameter: { name: "New Guest", email: "new@example.com", attending: "Yes", pax: 1, message: "", website: "" },
+  }).text);
+  check("new email RSVP works on a migrated old sheet",
+    migratedPost.ok === true && oldSheet.data[2][6] === "new@example.com" && oldSheet.data[2][7] === "new@example.com");
+} catch (err) {
+  failures.push("Migration mock run failed: " + err.stack);
 }
 
 /* --------------------------- capacity limit --------------------------- */
@@ -452,28 +532,28 @@ try {
   const capSheet = capMock.sheets.find((s) => s.name === "RSVPs");
   const capPost = (params) => JSON.parse(capMock.gas.doPost({ parameter: params }).text);
 
-  let cres = capPost({ name: "Guest A", attending: "Yes", pax: "4", message: "", website: "" });
+  let cres = capPost({ name: "Guest A", email: "a@example.com", attending: "Yes", pax: "4", message: "", website: "" });
   check("capacity: first guest accepted", cres.ok === true);
-  cres = capPost({ name: "Guest B", attending: "Yes", pax: "1", message: "", website: "" });
+  cres = capPost({ name: "Guest B", email: "b@example.com", attending: "Yes", pax: "1", message: "", website: "" });
   check("capacity: reaching the limit exactly is allowed", cres.ok === true);
 
   const fullInfo = JSON.parse(capMock.gas.doGet({ parameter: { action: "capacity" } }).text);
   check("capacity: status reports full=true and remaining=0 at the limit",
     fullInfo.full === true && fullInfo.capacity === 5 && fullInfo.remaining === 0);
 
-  cres = capPost({ name: "Guest C", attending: "Yes", pax: "1", message: "", website: "" });
+  cres = capPost({ name: "Guest C", email: "c@example.com", attending: "Yes", pax: "1", message: "", website: "" });
   check("capacity: new attendee over the limit is rejected",
     cres.ok === false && cres.error === "full" && capSheet.getLastRow() === 3);
 
-  cres = capPost({ name: "Guest A", attending: "Yes", pax: "5", message: "", website: "" });
+  cres = capPost({ name: "Guest A", email: "a@example.com", attending: "Yes", pax: "5", message: "", edit: "1", website: "" });
   check("capacity: increasing own pax beyond the limit is rejected",
     cres.ok === false && cres.error === "full" && capSheet.data[1][3] === 4);
 
-  cres = capPost({ name: "Guest C", attending: "No", pax: "1", message: "", website: "" });
+  cres = capPost({ name: "Guest C", email: "c@example.com", attending: "No", pax: "1", message: "", website: "" });
   check("capacity: declines are still accepted when full",
     cres.ok === true && capSheet.getLastRow() === 4 && capSheet.data[3][3] === 0);
 
-  cres = capPost({ name: "Guest A", attending: "Yes", pax: "3", message: "", website: "" });
+  cres = capPost({ name: "Guest A", email: "a@example.com", attending: "Yes", pax: "3", message: "", edit: "1", website: "" });
   check("capacity: reducing pax of an attending guest is allowed",
     cres.ok === true && cres.updated === true && capSheet.data[1][3] === 3);
 
@@ -481,16 +561,20 @@ try {
   check("capacity: status is no longer full after seats are freed (remaining=1)",
     afterFree.full === false && afterFree.remaining === 1 && capSheet.getLastRow() === 4);
 
-  cres = capPost({ name: "Guest D", attending: "Yes", pax: "1", message: "", website: "" });
+  cres = capPost({ name: "Guest D", email: "d@example.com", attending: "Yes", pax: "1", message: "", website: "" });
   check("capacity: freed seat can be taken by another guest", cres.ok === true);
 
-  cres = capPost({ name: "Guest E", attending: "Yes", pax: "1", message: "", website: "" });
+  cres = capPost({ name: "Guest E", email: "e@example.com", attending: "Yes", pax: "1", message: "", website: "" });
   check("capacity: no further attendee is accepted after the seat is refilled",
     cres.ok === false && cres.error === "full");
 
-  cres = capPost({ name: "Guest C", attending: "Yes", pax: "1", message: "", website: "" });
+  cres = capPost({ name: "Guest C", email: "c@example.com", attending: "Yes", pax: "1", message: "", edit: "1", website: "" });
   check("capacity: a declined guest cannot switch to Yes when full",
     cres.ok === false && cres.error === "full");
+
+  cres = capPost({ name: "Guest D Again", email: "D@Example.com", attending: "Yes", pax: "1", message: "", website: "" });
+  check("email uniqueness: existing email cannot be reused under another name",
+    cres.ok === false && cres.error === "email_exists");
 } catch (err) {
   failures.push("Capacity mock run failed: " + err.stack);
 }

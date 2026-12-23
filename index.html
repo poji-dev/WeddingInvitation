@@ -110,7 +110,6 @@
             </div>
             <h3 class="detail-card__label">The Venue</h3>
             <p class="detail-card__main" id="venueName"></p>
-            <p class="detail-card__sub" id="venueAddress"></p>
           </article>
         </div>
 
@@ -118,10 +117,6 @@
           <div class="map-card__frame">
             <iframe id="mapEmbed" title="Google Map of the wedding venue" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
           </div>
-          <figcaption class="map-card__caption">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="10" r="2.5" stroke="currentColor" stroke-width="1.6"/></svg>
-            <span>Pinned on Google Maps</span>
-          </figcaption>
         </figure>
 
         <div class="map-pending" id="mapPending" hidden>
@@ -178,6 +173,12 @@
               <p class="field__error" id="nameError" aria-live="polite"></p>
             </div>
 
+            <div class="field">
+              <label for="guestEmail">Email address <span class="hint">(one RSVP per email)</span></label>
+              <input id="guestEmail" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required placeholder="you@example.com">
+              <p class="field__error" id="emailError" aria-live="polite"></p>
+            </div>
+
             <fieldset class="field">
               <legend>Can you make it?</legend>
               <div class="segmented">
@@ -211,7 +212,7 @@
 
             <button type="submit" class="btn btn--primary btn--block" id="rsvpSubmit">Send RSVP</button>
             <p class="form__status" id="formStatus" role="status" aria-live="polite"></p>
-            <p class="form__privacy">We'll only use your name and number of guests to plan our wedding.</p>
+            <p class="form__privacy">We'll only use your name, email and number of guests to plan our wedding. Your email prevents duplicate reservations.</p>
           </form>
 
           <div class="rsvp__success" id="rsvpSuccess" tabindex="-1" hidden>

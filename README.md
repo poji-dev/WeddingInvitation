@@ -21,15 +21,19 @@ Google Apps Script Web App  ──►  private Google Sheet
 - Guests do **not** need a Google account to RSVP.
 - Only you can open the Google Sheet (it lives in your Google account).
 
-Current status: the wedding date is set to **Saturday, 14 August 2027**,
-`maxPax` is **10**, the total attendee cap (`capacity`) is **500**, the
-Google Apps Script endpoint is live in `config.js`, and GitHub Pages is live at
+Current status: the wedding date and times are confirmed — **Saturday, 14 August 2027,
+11:00 AM – 4:00 PM**; names **Fauzan & Afiqah** and hashtag **#FauzanAndAfiqah** are
+final; RSVP closes **1 month before the wedding (14 July 2027)**; `maxPax` is **10**;
+the total attendee cap (`capacity`) is **500**; currency stays **RM**; the Google
+Apps Script endpoint is live in `config.js`; and GitHub Pages is live at
 **<https://poji-dev.github.io/WeddingInvitation/>**. The WhatsApp link-preview
-image (`assets/share-preview.jpg`) and the pinned Google Map + Google Maps /
-Waze / Apple Maps buttons are built in. Still sample placeholders: the 11:00 AM–4:00 PM
-times, venue name/address (so the page shows “Venue map coming soon” until real
-venue details are filled in), RSVP deadline and some wording. Replace them in
-`config.js`, run `npm run share`, then commit and push.
+image (`assets/share-preview.jpg`), pinned Google Map + Google Maps / Waze /
+Apple Maps buttons, and required email with duplicate-email protection are built in.
+Still pending: the real venue name/address (used for the map pin only — the
+address is not shown as text; the page currently shows “Venue map coming soon”)
+and any optional wording. Fill them in `config.js`, run `npm run share`, then
+commit and push. The updated `Code.gs` must also be pasted into Apps Script and
+redeployed (then run `setup` once) for the email column and duplicate check.
 
 > Endpoint note: the Web App URL in `config.js` only works after the Apps Script
 > is deployed with **Execute as: Me** and **Who has access: Anyone**, using the
@@ -47,13 +51,13 @@ Edit `config.js` directly (it is commented) or send these to have them filled in
 | Hashtag (optional) | `couple.hashtag` | `#AimanAndSofia` |
 | Wedding date & start time | `wedding.dateISO` | `2027-08-14T11:00:00+08:00` |
 | Ceremony end time | `wedding.endISO` | `2027-08-14T16:00:00+08:00` |
-| Venue name | `wedding.venueName` | `Dewan Seri Perdana` |
-| Full venue address | `wedding.venueAddress` | `Jalan ..., 50480 Kuala Lumpur` |
+| Venue name | `wedding.venueName` | `Dewan Seri Perdana` (shown on the page) |
+| Full venue address | `wedding.venueAddress` | `Jalan ..., 50480 Kuala Lumpur` (used only to build the map pin and calendar entry — not displayed as text on the page) |
 | Short place label for the WhatsApp image (optional) | `wedding.locationShort` | `Putrajaya, Malaysia` (empty = venue name, or `Malaysia` while the venue is a placeholder) |
 | Map pin / search text (optional) | `wedding.mapQuery` | `Dewan Seri Perdana, Presint 10, Putrajaya` or exact coordinates `2.9337,101.6858` (empty = `venueName` + `venueAddress`) |
 | Custom Google Maps link (optional) | `wedding.mapUrl` | paste a Google Maps share link |
 | Custom Google Maps embed URL (optional) | `wedding.mapEmbedUrl` | paste the `src` from Google Maps → Share → Embed a map (usually not needed; auto embed works) |
-| RSVP closing date/time | `rsvp.deadlineISO` | `2027-07-31T23:59:59+08:00` |
+| RSVP closing date/time | `rsvp.deadlineISO` | `2027-07-14T23:59:59+08:00` (1 month before the wedding; already set) |
 | Max people per RSVP | `rsvp.maxPax` | `10` (already set; also update `MAX_PAX` in `Code.gs`, then redeploy) |
 | Total attendee cap | `rsvp.capacity` | `500` (already set; form closes at 500; also update `CAPACITY` in `Code.gs`) |
 | Contact line when RSVP is closed | `rsvp.contactLabel` | `WhatsApp us at 012-345 6789` |
@@ -61,7 +65,10 @@ Edit `config.js` directly (it is commented) or send these to have them filled in
 | Optional custom wording | `copy.*` | intro, closing, success message |
 
 Keep the `+08:00` timezone suffix unless you are in another timezone. Dates are
-displayed in `wedding.timeZone` (`Asia/Kuala_Lumpur`).
+displayed in `wedding.timeZone` (`Asia/Kuala_Lumpur`). The RSVP form also asks
+for a required **email address** so each email can only reserve one RSVP (a
+duplicate email is rejected with a message that they already reserved); that
+value lives in the Sheet, not in `config.js`.
 
 After editing `config.js`, run `npm run share` (updates the WhatsApp preview
 image and meta tags), commit and push; GitHub Pages updates in about a minute.
@@ -105,7 +112,7 @@ You do this once in your own Google account. No coding needed — copy and paste
 
 | Tab | What it is |
 |---|---|
-| **RSVPs** | Raw responses (one row per guest). Column F `Name Key` is hidden and used for updates — don't delete it. |
+| **RSVPs** | Raw responses (one row per guest). Columns: `Timestamp | Name | Attending | Number Attending | Message | Name Key | Email | Email Key`. Columns F `Name Key` and H `Email Key` are hidden and used for change-response + duplicate-email matching — don't delete them. Older sheets get the Email columns added automatically when `setup` or the Web App runs. |
 | **Summary** | Live totals: total responses, attending households, declined, **total attending**, buffer seats (10%), suggested seats to reserve, capacity (500) and **seats remaining**. |
 | **Budget** | Budget tracker. `Guest meals` and `Reserve meals` pull the confirmed counts from **Summary** automatically. |
 
@@ -155,11 +162,13 @@ The URL stays the same. If you change `MAX_PAX`, `CAPACITY` or `DEADLINE_ISO`
 in `Code.gs`, also update `rsvp.maxPax`, `rsvp.capacity` / `rsvp.deadlineISO` in
 `config.js` so the page and backend agree (the test suite checks this).
 
-> **Updating an older deployment for the 500-attendee cap:** replace the code
-> with the latest `Code.gs`, **Save**, run **`setup`** again (adds Capacity and
-> Seats remaining rows to **Summary**), then **Deploy → Manage deployments →
-> edit → Version: New version → Deploy**. Old versions ignore the cap and the
-> capacity check.
+> **Updating an older deployment (500-pax cap + email duplicate check):** replace
+> the code with the latest `Code.gs`, **Save**, run **`setup`** again (adds
+> Capacity / Seats remaining rows to **Summary** and the hidden Email columns to
+> **RSVPs**), then **Deploy → Manage deployments → edit → Version: New version →
+> Deploy**. Old versions ignore the cap and the email check. `setup` does not
+> delete existing responses; old rows without an email simply won't match the new
+> duplicate-email check.
 
 ---
 
@@ -176,25 +185,28 @@ npm run share    # rebuild assets/share-preview.jpg + sync Open Graph tags
 ```
 
 Open <http://127.0.0.1:4173> in a browser, scroll to RSVP, and submit a test
-response (e.g. name `TEST Guest`, 2 people). Check:
+response (e.g. name `TEST Guest`, email `test@example.com`, 2 people). Check:
 
 - The page shows "Thank you, TEST Guest!" and `We've saved 2 seats for you.`
-- A new row appears in the Google Sheet's **RSVPs** tab.
+- A new row appears in the Google Sheet's **RSVPs** tab with the email in column G.
 - **Summary** updates `Total responses`, `Total attending`, and the buffer/suggested seats.
-- If you submit again with the same name (any capitalization), the existing row
-  is updated rather than duplicated — that's how guests change their RSVP.
+- If you submit again with the same email (any capitalization), the page rejects
+  it and shows that this email has already reserved.
+- After a successful RSVP, **Change my response** (same name + email) updates
+  the existing row rather than creating a duplicate.
 - Set **Budget → B3** (catering cost per pax) to e.g. `35`; the
   `Guest meals` line becomes `Total attending × 35`.
 - Delete the `TEST Guest` row afterwards so it doesn't inflate your real numbers.
 
 `npm test` reports a warning while sample venue/wording placeholders remain in
-`config.js`; that is expected until the final details are filled in. All checks
-should pass (`Passed: 99   Failed: 0   Warnings: 1`). The tests include the
-500-attendee cap: reaching it exactly is allowed, going over is rejected, and
-reductions/declines still work. They also check that the WhatsApp preview image
-exists, is under WhatsApp's 300 KB guideline, is a real JPEG, and that the
-`og:image` / `og:title` / canonical tags in `index.html` point at the live URL
-and current names.
+`config.js`; that is expected until the final venue details are filled in. All
+checks should pass (`Passed: 123   Failed: 0   Warnings: 1`). The tests include
+the 500-attendee cap (reaching it exactly is allowed, going over is rejected,
+reductions/declines still work), required email validation, duplicate-email
+rejection, and same-guest update via Change my response. They also check that
+the WhatsApp preview image exists, is under WhatsApp's 300 KB guideline, is a
+real JPEG, and that the `og:image` / `og:title` / canonical tags in `index.html`
+point at the live URL and current names.
 
 ### Pinned map
 
@@ -202,12 +214,13 @@ The **When & Where** section embeds a keyless Google Map (`output=embed`) with
 a pin, plus **Google Maps**, **Waze**, **Apple Maps** and **Add to calendar**
 buttons:
 
-- With real venue details in `config.js`, the map is generated automatically
-  from `venueName, venueAddress` and appears between the venue card and the
-  buttons.
+- With real venue details in `config.js`, a keyless Google Map appears with a
+  pin. It shows **only the map** — no address text is displayed on the page.
+  Fill in `venueName` + `venueAddress` (or `mapQuery`) to switch it on; the
+  address is used only to build the pin and calendar entry.
 - If `venueName`/`venueAddress` still contain `[brackets]` placeholders, the
-  page shows **“Venue map coming soon”** instead of pinning the wrong place.
-  Fill the real venue (or `wedding.mapQuery`) to switch the map on.
+  page shows **“Venue map coming soon”** instead of pinning the wrong place,
+  and the venue card shows “Venue details coming soon”.
 - For an exact building pin, set `wedding.mapQuery` to coordinates like
   `"3.1578,101.7123"` or a Google Maps place name. `mapUrl` overrides only the
   Google Maps button; `mapEmbedUrl` overrides the iframe (from Google Maps →
@@ -215,7 +228,9 @@ buttons:
 - No Google Maps API key or billing is needed for the embed or buttons.
 
 The page checks the backend (capacity status via JSONP) when it loads and again
-just before sending any RSVP. When the total reaches 500, the form is replaced
+just before sending any RSVP, and checks the email with a second JSONP call
+(the endpoint only reports reserved / not reserved, never guest details). When
+the total reaches 500, the form is replaced
 by **"RSVP is full — 500 pax reached"** with a message that the 500 attendee
 limit has been reached. If fewer than 500 seats remain and a guest selects more
 people than are left, the page asks them to choose a smaller number before
@@ -343,18 +358,27 @@ npm run qr -- "https://poji-dev.github.io/WeddingInvitation/" output/wedding-qr.
 ## 7. Privacy and security — what to know
 
 - **Public page, private data.** Anyone with the link can view the invitation and
-  submit an RSVP. Guest names, headcounts and messages go only to your Google
-  Sheet, which is not shared with anyone else by default.
+  submit an RSVP. Guest names, emails, headcounts and messages go only to your
+  Google Sheet, which is not shared with anyone else by default.
+- **Email is collected for duplicate protection.** The form requires an email
+  and the backend rejects any new RSVP whose email already appears in **RSVPs**
+  (case-insensitive), showing *“You've already reserved with this email.”* The
+  public `checkEmail` endpoint only returns whether a given email exists; it
+  never returns names, headcounts or messages. Same-guest updates use the
+  **Change my response** button (same name + email) and backend `edit=1`.
 - **The `/exec` URL is in public page code.** Someone who inspects the page could
   find it and submit a response. Safeguards included: a hidden honeypot field
-  that drops simple bots, server-side validation (name required, attending
-  Yes/No, pax 1–`MAX_PAX`), message length cap, and a server-side RSVP deadline.
+  that drops simple bots, server-side validation (name required, valid email
+  required, attending Yes/No, pax 1–`MAX_PAX`), one RSVP per email, message
+  length cap, and a server-side RSVP deadline.
   For a wedding with an unlisted link, that is usually enough. If spam happens,
   delete the bogus rows and deploy a new Web App version (new URL) or edit
   `Code.gs` to close RSVPs.
-- **Same-name guests share a row.** Updates match on the lowercased, trimmed
-  name. If two guests genuinely share an identical full name (e.g. two "Ahmad"
-  cousins), ask one to include a surname or use a different spelling.
+- **One email = one RSVP.** Family members sharing one email should use
+  different emails if they need separate responses, or submit one combined
+  household RSVP with the total number attending.
+- **Do not delete hidden key columns.** `Name Key` (F) and `Email Key` (H) are
+  used for change-response and duplicate-email matching.
 - **Don't add sensitive fields** (NRIC, home address, phone numbers) to the form
   unless you really need them; keep guest data minimal.
 - **Never put real guest data in this GitHub repo.** The `.gitignore` excludes
@@ -372,10 +396,14 @@ npm run qr -- "https://poji-dev.github.io/WeddingInvitation/" output/wedding-qr.
 
 ### RSVPs tab
 
-Columns: `Timestamp | Name | Attending | Number Attending | Message | Name Key`
-(`Name Key` is hidden; keep it). When a guest submits with a name that already
-exists (case-insensitive), their row is updated with the new response and
-timestamp. Declines are stored with `Attending = No` and `Number Attending = 0`.
+Columns: `Timestamp | Name | Attending | Number Attending | Message | Name Key | Email | Email Key`
+(`Name Key` and `Email Key` are hidden; keep them). Each email is stored
+lowercased in `Email` / `Email Key`. A new RSVP whose email already exists is
+rejected. When the same guest clicks **Change my response** while still on the
+success panel (same name + email), their existing row is updated with the new
+response and timestamp. Declines also require an email and are stored with
+`Attending = No` and `Number Attending = 0`. Old rows created before this update
+have blank email columns and will not trigger duplicate-email matching.
 
 ### Summary tab
 
@@ -448,9 +476,11 @@ blocks them, the page falls back to Georgia / system sans-serif and still works.
 | Guest sees "RSVP is closed" | Today's date is past `rsvp.deadlineISO` in `config.js`. Update the deadline and push; also update `DEADLINE_ISO` in `Code.gs` and redeploy. If you want no deadline, set both to `""` (empty). |
 | Total attending doesn't change | Only rows in the **RSVPs** tab count. Check the guest's row exists and **Attending** is `Yes`, **Number Attending** is a number. Keep the Sheet tab names exactly `RSVPs`, `Summary`, and `Budget` (or update `RSVP_SHEET` etc. in `Code.gs` and redeploy). |
 | Budget catering figures show `#REF!` or 0 | Keep tab names **Summary**, **Budget**, **RSVPs**. Set **B3** to your per-pax cost. Re-run `setup` if you accidentally deleted rows/columns in Summary or Budget. |
-| A guest wants to change their RSVP | Ask them to submit again with the same name; the row updates. Or edit their row directly in the Sheet. Note the page does not let a guest *view* their previous response — it simply accepts an updated one. |
+| Guest wants to change their RSVP | They can click **Change my response** right after submitting (same name + email) and press **Update RSVP**; the existing row updates. After closing the page, ask them to contact you — or edit their row directly in the Sheet. A fresh submission with an already-used email is rejected by design. |
+| Guest sees "You've already reserved with this email." | That email is already in the **RSVPs** sheet. If they need to change their own response, edit their row in the Sheet or delete the row if it was a test. Ask other family members to use a different email (or submit one household RSVP). |
+| Code.gs updated but email columns/duplicate check not working | Paste the latest `Code.gs`, run `setup` once, then **Deploy → Manage deployments → edit → Version: New version → Deploy**. The hidden `Email` / `Email Key` columns are added to **RSVPs** automatically; don't delete them. |
 | GitHub Pages shows 404 | Pages is already enabled for this repo. Wait 1–2 minutes after a push; confirm **Settings → Pages** says branch `main`, folder `/ (root)`, and the repo is public. Visit `https://poji-dev.github.io/WeddingInvitation/` (capital `W` and `I`, trailing slash). |
-| Venue map shows "Venue map coming soon" (no map, no map buttons) | `wedding.venueName` / `venueAddress` still contain `[...]` placeholders (or `mapQuery` is empty/bracketed). Fill in the real venue name and address, or set `wedding.mapQuery` to a place name or `"lat,lng"`, then push. |
+| Venue map shows "Venue map coming soon" (no map, no map buttons) | `wedding.venueName` / `venueAddress` still contain `[...]` placeholders (or `mapQuery` is empty/bracketed). Fill in the real venue name and address, or set `wedding.mapQuery` to a real place name or `"lat,lng"`, then push. The address is used for the map pin only and is never shown as text on the page. |
 | Map pin points to the wrong place | Set `wedding.mapQuery` to the exact Google Maps place name or coordinates (`"3.1578,101.7123"`) and push. For a full custom embed, paste the Google Maps **Share → Embed a map** iframe `src` into `wedding.mapEmbedUrl`. |
 | WhatsApp link preview is plain / still shows an old card | Run `npm run share`, commit + push `assets/share-preview.jpg` and `index.html`, wait for Pages. In WhatsApp, paste the link on its own line and wait 2–5 seconds before sending; if cached, send the link once with `?v=2` at the end. Static OG tags do not need JS. |
 | Share image says MALAYSIA instead of the venue | The venue is still a placeholder. Fill the real venue/address or set `wedding.locationShort` (e.g. `Shah Alam, Selangor`), then run `npm run share` and push. |

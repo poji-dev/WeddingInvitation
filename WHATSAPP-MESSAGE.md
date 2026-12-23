@@ -25,7 +25,7 @@ With joyful hearts, we invite you to the wedding of *Fauzan & Afiqah* on *Saturd
 Please open our invitation for the full details, location map (Google Maps / Waze) and RSVP:
 https://poji-dev.github.io/WeddingInvitation/
 
-Kindly RSVP by *29 May 2027* so we can reserve your seat.
+Kindly RSVP by *14 July 2027* so we can reserve your seat.
 
 We hope to celebrate with you! 🤍
 ```
@@ -40,7 +40,7 @@ Dengan penuh rasa syukur, kami menjemput tuan/puan ke majlis perkahwinan *Fauzan
 Sila buka jemputan kami untuk butiran penuh, lokasi (Google Maps / Waze) dan RSVP:
 https://poji-dev.github.io/WeddingInvitation/
 
-Mohon RSVP sebelum *29 Mei 2027* untuk tempahan tempat duduk.
+Mohon RSVP sebelum *14 Julai 2027* untuk tempahan tempat duduk.
 
 Terima kasih, dan kami berharap dapat meraikan hari bahagia ini bersama tuan/puan. 🤍
 ```
@@ -53,7 +53,7 @@ Hi! 🤍 We're getting married on *Saturday, 14 August 2027* — Fauzan & Afiqah
 Our invitation, map and RSVP form are here:
 https://poji-dev.github.io/WeddingInvitation/
 
-Please RSVP by *29 May 2027*. See you there!
+Please RSVP by *14 July 2027*. See you there!
 ```
 
 ## 4. Gentle RSVP reminder
@@ -64,7 +64,7 @@ Assalamualaikum! Just a gentle reminder to RSVP for our wedding on *14 August 20
 Details, map & RSVP:
 https://poji-dev.github.io/WeddingInvitation/
 
-Kindly respond by *29 May 2027*. Thank you!
+Kindly respond by *14 July 2027*. Thank you!
 ```
 
 ---
@@ -75,11 +75,12 @@ Once the real venue is confirmed, you can add this line after the date
 (replace the brackets):
 
 ```text
-📍 [Venue name], [Venue address]
+📍 [Venue name]
 ```
 
-The website already shows the venue and map automatically from `config.js`,
-so this line is optional — the link card and page carry the details.
+The website shows the venue name and pinned map automatically from `config.js`
+(the address is used only for the map pin and is not shown as text), so this
+line is optional — the link card and page carry the details.
 
 ## Tips so the link looks trustworthy
 
