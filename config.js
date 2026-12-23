@@ -28,8 +28,17 @@ window.WEDDING_CONFIG = {
 
     venueName: "Dewan Perkahwinan [Nama Dewan]",          // TODO
     venueAddress: "[Alamat penuh dewan], [Poskod] [Bandar], [Negeri]", // TODO
+    // Short place name shown on the WhatsApp/QR share image, e.g. "Shah Alam, Selangor".
+    // Empty = use the venue name when it is real, otherwise "Malaysia".
+    locationShort: "",
+
+    // Google Map + "open in map" buttons. Leave mapQuery empty to use
+    // venueName + venueAddress. For an exact pin you can also paste
+    // coordinates (e.g. "3.0738,101.5183") or a Google Maps place name.
     mapQuery: "",      // optional custom search text; "" = venueName + venueAddress
     mapUrl: "",        // optional direct Google Maps URL; "" = auto search link
+    mapEmbedUrl: "",   // optional Google Maps "Embed a map" iframe src; "" = auto embed
+    mapZoom: 16,       // 1-21; 16-17 is street/building level
   },
 
   rsvp: {

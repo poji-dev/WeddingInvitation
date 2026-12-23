@@ -22,10 +22,14 @@ Google Apps Script Web App  ──►  private Google Sheet
 - Only you can open the Google Sheet (it lives in your Google account).
 
 Current status: the wedding date is set to **Saturday, 14 August 2027**,
-`maxPax` is **10**, the total attendee cap (`capacity`) is **500**, and the
-Google Apps Script endpoint is already in `config.js`. The 11:00 AM–4:00 PM
-times, venue, RSVP deadline and some wording are still sample placeholders —
-replace them in `config.js` before sharing the link.
+`maxPax` is **10**, the total attendee cap (`capacity`) is **500**, the
+Google Apps Script endpoint is live in `config.js`, and GitHub Pages is live at
+**<https://poji-dev.github.io/WeddingInvitation/>**. The WhatsApp link-preview
+image (`assets/share-preview.jpg`) and the pinned Google Map + Google Maps /
+Waze / Apple Maps buttons are built in. Still sample placeholders: the 11:00 AM–4:00 PM
+times, venue name/address (so the page shows “Venue map coming soon” until real
+venue details are filled in), RSVP deadline and some wording. Replace them in
+`config.js`, run `npm run share`, then commit and push.
 
 > Endpoint note: the Web App URL in `config.js` only works after the Apps Script
 > is deployed with **Execute as: Me** and **Who has access: Anyone**, using the
@@ -45,6 +49,10 @@ Edit `config.js` directly (it is commented) or send these to have them filled in
 | Ceremony end time | `wedding.endISO` | `2027-08-14T16:00:00+08:00` |
 | Venue name | `wedding.venueName` | `Dewan Seri Perdana` |
 | Full venue address | `wedding.venueAddress` | `Jalan ..., 50480 Kuala Lumpur` |
+| Short place label for the WhatsApp image (optional) | `wedding.locationShort` | `Putrajaya, Malaysia` (empty = venue name, or `Malaysia` while the venue is a placeholder) |
+| Map pin / search text (optional) | `wedding.mapQuery` | `Dewan Seri Perdana, Presint 10, Putrajaya` or exact coordinates `2.9337,101.6858` (empty = `venueName` + `venueAddress`) |
+| Custom Google Maps link (optional) | `wedding.mapUrl` | paste a Google Maps share link |
+| Custom Google Maps embed URL (optional) | `wedding.mapEmbedUrl` | paste the `src` from Google Maps → Share → Embed a map (usually not needed; auto embed works) |
 | RSVP closing date/time | `rsvp.deadlineISO` | `2027-07-31T23:59:59+08:00` |
 | Max people per RSVP | `rsvp.maxPax` | `10` (already set; also update `MAX_PAX` in `Code.gs`, then redeploy) |
 | Total attendee cap | `rsvp.capacity` | `500` (already set; form closes at 500; also update `CAPACITY` in `Code.gs`) |
@@ -55,7 +63,10 @@ Edit `config.js` directly (it is commented) or send these to have them filled in
 Keep the `+08:00` timezone suffix unless you are in another timezone. Dates are
 displayed in `wedding.timeZone` (`Asia/Kuala_Lumpur`).
 
-After editing `config.js`, commit and push; GitHub Pages updates in about a minute.
+After editing `config.js`, run `npm run share` (updates the WhatsApp preview
+image and meta tags), commit and push; GitHub Pages updates in about a minute.
+See section 5 for the share-preview command and `WHATSAPP-MESSAGE.md` for
+ready-to-send WhatsApp text.
 
 ---
 
@@ -113,7 +124,7 @@ in **RSVPs**.
    - **Who has access:** `Anyone`
      > Choose **Anyone**, not "Anyone with Google account". Guests must be able
      > to RSVP without signing in. The `/exec` URL is public in the page code —
-     > see section 6 for what that means.
+     > see section 7 for what that means.
 4. Click **Deploy**. Authorize again if prompted.
 5. Copy the **Web app URL** shown (it ends with `/exec`). It looks like:
    `https://script.google.com/macros/s/AKfycb.../exec`
@@ -158,9 +169,10 @@ Requires Node.js (already installed on this machine).
 
 ```powershell
 cd "C:\Users\Surface Laptop 4\Documents\Default Project\wedding-invitation"
-npm install      # only needed once; installs the QR generator dependency
+npm install      # only needed once; installs QR generator + Playwright for npm run share
 npm test         # static checks + backend logic tests with a mock Sheet
 npm run preview  # local server at http://127.0.0.1:4173
+npm run share    # rebuild assets/share-preview.jpg + sync Open Graph tags
 ```
 
 Open <http://127.0.0.1:4173> in a browser, scroll to RSVP, and submit a test
@@ -177,8 +189,30 @@ response (e.g. name `TEST Guest`, 2 people). Check:
 
 `npm test` reports a warning while sample venue/wording placeholders remain in
 `config.js`; that is expected until the final details are filled in. All checks
-should pass (`Failed: 0`). The tests include the 500-attendee cap: reaching it
-exactly is allowed, going over is rejected, and reductions/declines still work.
+should pass (`Passed: 99   Failed: 0   Warnings: 1`). The tests include the
+500-attendee cap: reaching it exactly is allowed, going over is rejected, and
+reductions/declines still work. They also check that the WhatsApp preview image
+exists, is under WhatsApp's 300 KB guideline, is a real JPEG, and that the
+`og:image` / `og:title` / canonical tags in `index.html` point at the live URL
+and current names.
+
+### Pinned map
+
+The **When & Where** section embeds a keyless Google Map (`output=embed`) with
+a pin, plus **Google Maps**, **Waze**, **Apple Maps** and **Add to calendar**
+buttons:
+
+- With real venue details in `config.js`, the map is generated automatically
+  from `venueName, venueAddress` and appears between the venue card and the
+  buttons.
+- If `venueName`/`venueAddress` still contain `[brackets]` placeholders, the
+  page shows **“Venue map coming soon”** instead of pinning the wrong place.
+  Fill the real venue (or `wedding.mapQuery`) to switch the map on.
+- For an exact building pin, set `wedding.mapQuery` to coordinates like
+  `"3.1578,101.7123"` or a Google Maps place name. `mapUrl` overrides only the
+  Google Maps button; `mapEmbedUrl` overrides the iframe (from Google Maps →
+  Share → Embed a map). `mapZoom` defaults to `16`.
+- No Google Maps API key or billing is needed for the embed or buttons.
 
 The page checks the backend (capacity status via JSONP) when it loads and again
 just before sending any RSVP. When the total reaches 500, the form is replaced
@@ -208,27 +242,25 @@ and is published at:
 
 **<https://poji-dev.github.io/WeddingInvitation/>**
 
-The site files are already pushed to `main`. GitHub Pages has to be switched on
-once by the repository owner/admin:
+The site files are already pushed to `main`, and GitHub Pages is already enabled
+for this repository (source `main`, folder `/ (root)`). Every push updates the
+live site in about a minute:
 
-1. Open **repo → Settings → Pages**.
-2. Under **Build and deployment → Source**, choose **Deploy from a branch**.
-3. Set **Branch** to `main` and the folder to `/ (root)`.
-4. Click **Save**.
+**<https://poji-dev.github.io/WeddingInvitation/>**
 
-A write collaborator can push code but cannot enable Pages, so this step must be
-done while signed in as the owner (`poji-dev`) or another admin.
-
-Wait about a minute after saving, then the invitation is at
-**<https://poji-dev.github.io/WeddingInvitation/>**.
+If Pages ever needs to be re-enabled, the repository owner (`poji-dev`) must do
+it while signed in as owner/admin: **repo → Settings → Pages → Build and
+deployment → Source: Deploy from a branch → Branch: `main`, folder `/ (root)` →
+Save**. A write collaborator can push code but cannot change Pages settings.
 
 The repo is public because GitHub Pages requires a public repo on the free plan.
 Everything committed is visible to anyone — **never commit guest responses,
 passwords, or private addresses**. Responses stay only in your Google Sheet.
 
-To update the page after editing `config.js` or styles:
+To update the page after editing `config.js`, styles, or map details:
 
 ```powershell
+npm run share      # if names, date, venue or hashtag changed: refresh preview image + meta tags
 git add .
 git commit -m "Update invitation details"
 git push
@@ -236,7 +268,60 @@ git push
 
 ---
 
-## 5. Generate the QR code
+## 5. WhatsApp share preview & message
+
+When you send the invitation link, WhatsApp reads the static Open Graph tags in
+`index.html` and shows a preview card using `assets/share-preview.jpg`
+(1200 × 630 JPEG, under 300 KB) — the couple's names, date, location and a QR
+code to open the invitation. The card is generated from `config.js` and committed
+with the site.
+
+After changing names, date, venue, `locationShort` or hashtag:
+
+```powershell
+npm run share
+```
+
+This does three things:
+
+1. Renders `assets/share-preview.jpg` in Chrome/Chromium.
+2. Adds a content hash (`?v=...`) to the `og:image` / `twitter:image` URL so
+   WhatsApp and other apps fetch the fresh image instead of a cached one.
+3. Rewrites the static `<title>`, description, Open Graph, Twitter and canonical
+   tags in `index.html` (link crawlers do not run JavaScript, so these must be
+   static).
+
+Then commit and push **both** files:
+
+```powershell
+git add assets/share-preview.jpg index.html
+git commit -m "Update WhatsApp share preview"
+git push
+```
+
+Wait for GitHub Pages to deploy, then open the image URL from the `og:image` tag
+in a browser to confirm it loads the new picture.
+
+**Testing the preview:** paste the link into a WhatsApp chat with yourself (or a
+trusted friend), keep the link on its own line, wait 2–5 seconds for the card to
+appear, then send. WhatsApp caches previews aggressively — if an old generic
+card still shows, send the link once with `?v=2` at the end
+(`https://poji-dev.github.io/WeddingInvitation/?v=2`) to force a fresh fetch.
+The page ignores `?v=2` and still opens the invitation.
+
+**Message text:** copy one of the templates from
+[`WHATSAPP-MESSAGE.md`](WHATSAPP-MESSAGE.md) (English, Bahasa Melayu, casual and
+reminder versions). The preview image also works well for WhatsApp Status or
+Instagram Story.
+
+**Location on the preview image:** while the venue is a placeholder the image
+shows `MALAYSIA`. Once you fill in the real venue (or set `wedding.locationShort`,
+e.g. `Shah Alam, Selangor`) run `npm run share` again so the image shows the real
+place name.
+
+---
+
+## 6. Generate the QR code
 
 Use the final published URL (or a custom domain if you set one up later):
 
@@ -255,7 +340,7 @@ npm run qr -- "https://poji-dev.github.io/WeddingInvitation/" output/wedding-qr.
 
 ---
 
-## 6. Privacy and security — what to know
+## 7. Privacy and security — what to know
 
 - **Public page, private data.** Anyone with the link can view the invitation and
   submit an RSVP. Guest names, headcounts and messages go only to your Google
@@ -283,7 +368,7 @@ npm run qr -- "https://poji-dev.github.io/WeddingInvitation/" output/wedding-qr.
 
 ---
 
-## 7. How attendance and budgeting work
+## 8. How attendance and budgeting work
 
 ### RSVPs tab
 
@@ -327,21 +412,25 @@ update paid amounts in **Budget** as deposits and final payments go out → use
 
 ---
 
-## 8. Project structure
+## 9. Project structure
 
 ```
 wedding-invitation/
-├─ index.html                 page structure
-├─ styles.css                 emerald/cream/gold responsive styling
-├─ config.js                  EDIT THIS: names, dates, venue, endpoint, wording
-├─ app.js                     page logic: countdown, validation, RSVP submit
-├─ assets/favicon.svg
+├─ index.html                 page structure + static WhatsApp/Facebook meta tags
+├─ styles.css                 emerald/cream/gold responsive styling (incl. map card)
+├─ config.js                  EDIT THIS: names, dates, venue, map, endpoint, wording
+├─ app.js                     page logic: countdown, map embed, validation, RSVP submit
+├─ WHATSAPP-MESSAGE.md        copy-paste WhatsApp invitation / reminder messages
+├─ assets/
+│  ├─ favicon.svg
+│  └─ share-preview.jpg       1200×630 WhatsApp link-preview image (generated)
 ├─ google-apps-script/
 │  └─ Code.gs                 paste into Google Apps Script; creates Sheet tabs + API
-├─ tools/generate-qr.mjs      PNG/SVG QR code generator
+├─ tools/generate-qr.mjs      PNG/SVG QR code generator (npm run qr)
+├─ tools/generate-share-preview.mjs  share image + meta tag sync (npm run share)
 ├─ tests/check.mjs            static + mock-backend checks (npm test)
 ├─ tests/serve.mjs            tiny local preview server (npm run preview)
-├─ package.json               dev dependency: qrcode
+├─ package.json               dev dependencies: qrcode, playwright-core
 └─ README.md
 ```
 
@@ -350,7 +439,7 @@ blocks them, the page falls back to Georgia / system sans-serif and still works.
 
 ---
 
-## 9. Troubleshooting
+## 10. Troubleshooting
 
 | Symptom | Likely fix |
 |---|---|
@@ -360,14 +449,19 @@ blocks them, the page falls back to Georgia / system sans-serif and still works.
 | Total attending doesn't change | Only rows in the **RSVPs** tab count. Check the guest's row exists and **Attending** is `Yes`, **Number Attending** is a number. Keep the Sheet tab names exactly `RSVPs`, `Summary`, and `Budget` (or update `RSVP_SHEET` etc. in `Code.gs` and redeploy). |
 | Budget catering figures show `#REF!` or 0 | Keep tab names **Summary**, **Budget**, **RSVPs**. Set **B3** to your per-pax cost. Re-run `setup` if you accidentally deleted rows/columns in Summary or Budget. |
 | A guest wants to change their RSVP | Ask them to submit again with the same name; the row updates. Or edit their row directly in the Sheet. Note the page does not let a guest *view* their previous response — it simply accepts an updated one. |
-| GitHub Pages shows 404 | Wait 1–2 minutes after enabling Pages. Confirm **Settings → Pages** says branch `main`, folder `/ (root)`, and the repo is public. Visit `https://poji-dev.github.io/WeddingInvitation/` (capital `W` and `I`, trailing slash). |
+| GitHub Pages shows 404 | Pages is already enabled for this repo. Wait 1–2 minutes after a push; confirm **Settings → Pages** says branch `main`, folder `/ (root)`, and the repo is public. Visit `https://poji-dev.github.io/WeddingInvitation/` (capital `W` and `I`, trailing slash). |
+| Venue map shows "Venue map coming soon" (no map, no map buttons) | `wedding.venueName` / `venueAddress` still contain `[...]` placeholders (or `mapQuery` is empty/bracketed). Fill in the real venue name and address, or set `wedding.mapQuery` to a place name or `"lat,lng"`, then push. |
+| Map pin points to the wrong place | Set `wedding.mapQuery` to the exact Google Maps place name or coordinates (`"3.1578,101.7123"`) and push. For a full custom embed, paste the Google Maps **Share → Embed a map** iframe `src` into `wedding.mapEmbedUrl`. |
+| WhatsApp link preview is plain / still shows an old card | Run `npm run share`, commit + push `assets/share-preview.jpg` and `index.html`, wait for Pages. In WhatsApp, paste the link on its own line and wait 2–5 seconds before sending; if cached, send the link once with `?v=2` at the end. Static OG tags do not need JS. |
+| Share image says MALAYSIA instead of the venue | The venue is still a placeholder. Fill the real venue/address or set `wedding.locationShort` (e.g. `Shah Alam, Selangor`), then run `npm run share` and push. |
+| `npm run share` cannot find Chrome | It looks for Chrome/Edge in common install paths. Set an env var `CHROME_PATH` to your browser executable, or run it from a machine with Google Chrome installed (`npm install` first). |
 | `git push` is rejected with 403 / permission denied | The signed-in GitHub account needs write access to `poji-dev/WeddingInvitation`. Sign in as `poji-dev` (or have the owner add `FauzanXDeveloper` under **Settings → Collaborators**). |
 | QR code doesn't scan | Re-generate from the final live URL, print at a reasonable size (at least ~2.5 cm), keep the cream quiet zone around it, and test-scan with two phones. Use the SVG for print if possible. |
 | Fonts look different for some guests | Fonts come from Google Fonts; fallback fonts are intentional. Nothing is broken. |
 
 ---
 
-## 10. Optional extras you can ask for later
+## 11. Optional extras you can ask for later
 
 - Personalised invitation links with the guest's name pre-filled in the form
   (e.g. `?to=Ahmad`).

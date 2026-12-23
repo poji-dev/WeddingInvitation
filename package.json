@@ -7,9 +7,11 @@
   "scripts": {
     "test": "node tests/check.mjs",
     "preview": "node tests/serve.mjs",
-    "qr": "node tools/generate-qr.mjs"
+    "qr": "node tools/generate-qr.mjs",
+    "share": "node tools/generate-share-preview.mjs"
   },
   "devDependencies": {
+    "playwright-core": "^1.66.1",
     "qrcode": "^1.5.4"
   }
 }

@@ -106,16 +106,71 @@
   setText("venueName", venueName);
   setText("venueAddress", venueAddress);
 
-  // Map button
+  // Map section: pinned Google Map embed + Google Maps / Waze / Apple Maps links.
+  var mapQuery = String(wedding.mapQuery || "").trim() ||
+    [venueName, venueAddress].filter(Boolean).join(", ");
+  var mapIsPlaceholder = !mapQuery || /\[[^\]]*\]|TODO|sample placeholder/i.test(mapQuery);
+  var mapZoom = parseInt(wedding.mapZoom, 10);
+  if (!isFinite(mapZoom) || mapZoom < 1) mapZoom = 16;
+  if (mapZoom > 21) mapZoom = 21;
+
+  var customMapUrl = String(wedding.mapUrl || "").trim();
+  var customMapEmbedUrl = String(wedding.mapEmbedUrl || "").trim();
+  var encodedMapQuery = encodeURIComponent(mapQuery);
+  var mapSearchUrl = "https://www.google.com/maps/search/?api=1&query=" + encodedMapQuery;
+  var mapEmbedUrl = customMapEmbedUrl ||
+    (!mapIsPlaceholder
+      ? "https://www.google.com/maps?q=" + encodedMapQuery + "&z=" + mapZoom + "&output=embed"
+      : "");
+
+  var mapCard = $("mapCard");
+  var mapEmbed = $("mapEmbed");
+  if (mapCard && mapEmbed) {
+    if (mapEmbedUrl) {
+      // Unhide before setting src so the iframe lays out at its real size
+      // before Google Maps initialises on mobile.
+      mapCard.hidden = false;
+      mapEmbed.src = mapEmbedUrl;
+    } else {
+      mapEmbed.removeAttribute("src");
+      mapCard.hidden = true;
+    }
+  }
+
   var mapLink = $("mapLink");
   if (mapLink) {
-    var mapUrl = String(wedding.mapUrl || "").trim();
-    if (!mapUrl) {
-      var mapQuery = String(wedding.mapQuery || "").trim() || [venueName, venueAddress].filter(Boolean).join(", ");
-      mapUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(mapQuery);
+    if (customMapUrl) {
+      mapLink.href = customMapUrl;
+    } else if (!mapIsPlaceholder) {
+      mapLink.href = mapSearchUrl;
+    } else {
+      mapLink.hidden = true;
     }
-    mapLink.href = mapUrl;
   }
+
+  var wazeLink = $("wazeLink");
+  if (wazeLink) {
+    if (!mapIsPlaceholder) {
+      wazeLink.href = "https://www.waze.com/ul?q=" + encodedMapQuery + "&navigate=yes";
+    } else {
+      wazeLink.hidden = true;
+    }
+  }
+
+  var appleMapLink = $("appleMapLink");
+  if (appleMapLink) {
+    if (!mapIsPlaceholder) {
+      appleMapLink.href = "https://maps.apple.com/?q=" + encodedMapQuery;
+    } else {
+      appleMapLink.hidden = true;
+    }
+  }
+
+  var hasMap = !!mapEmbedUrl || !!customMapUrl || !mapIsPlaceholder;
+  var mapActions = $("mapActions");
+  if (mapActions) mapActions.hidden = !hasMap;
+  var mapPending = $("mapPending");
+  if (mapPending) mapPending.hidden = hasMap;
 
   // Add-to-calendar button (Google Calendar template link)
   var calendarLink = $("calendarLink");

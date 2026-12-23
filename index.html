@@ -3,12 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Wedding Invitation</title>
-  <meta name="description" content="We are getting married! Open our invitation for the details and to RSVP.">
+  <title>Fauzan &amp; Afiqah — Wedding Invitation</title>
+  <meta name="description" content="Join us for the wedding of Fauzan &amp; Afiqah on Saturday, 14 August 2027. Open our invitation for details, map and RSVP.">
   <meta name="theme-color" content="#1f3d2f">
-  <meta property="og:title" content="Wedding Invitation">
-  <meta property="og:description" content="We are getting married! Open our invitation for the details and to RSVP.">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Fauzan &amp; Afiqah — Wedding Invitation">
+  <meta property="og:title" content="Fauzan &amp; Afiqah — Wedding Invitation">
+  <meta property="og:description" content="Join us for the wedding of Fauzan &amp; Afiqah on Saturday, 14 August 2027. Open our invitation for details, map and RSVP.">
+  <meta property="og:url" content="https://poji-dev.github.io/WeddingInvitation/">
+  <meta property="og:image" content="https://poji-dev.github.io/WeddingInvitation/assets/share-preview.jpg?v=48f8fea1">
+  <meta property="og:image:secure_url" content="https://poji-dev.github.io/WeddingInvitation/assets/share-preview.jpg?v=48f8fea1">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Wedding invitation of Fauzan &amp; Afiqah — Saturday, 14 August 2027">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Fauzan &amp; Afiqah — Wedding Invitation">
+  <meta name="twitter:description" content="Join us for the wedding of Fauzan &amp; Afiqah on Saturday, 14 August 2027. Open our invitation for details, map and RSVP.">
+  <meta name="twitter:image" content="https://poji-dev.github.io/WeddingInvitation/assets/share-preview.jpg?v=48f8fea1">
+  <link rel="canonical" href="https://poji-dev.github.io/WeddingInvitation/">
   <script>document.documentElement.classList.add("js");</script>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -101,9 +114,28 @@
           </article>
         </div>
 
-        <div class="actions">
-          <a class="btn btn--primary" id="mapLink" href="#" target="_blank" rel="noopener">Open in Google Maps</a>
-          <a class="btn btn--outline-dark" id="calendarLink" href="#" target="_blank" rel="noopener">Add to calendar</a>
+        <figure class="map-card" id="mapCard" hidden>
+          <div class="map-card__frame">
+            <iframe id="mapEmbed" title="Google Map of the wedding venue" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+          </div>
+          <figcaption class="map-card__caption">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="10" r="2.5" stroke="currentColor" stroke-width="1.6"/></svg>
+            <span>Pinned on Google Maps</span>
+          </figcaption>
+        </figure>
+
+        <div class="map-pending" id="mapPending" hidden>
+          <p><strong>Venue map coming soon.</strong><br>We'll pin the exact location here as soon as the venue is confirmed.</p>
+        </div>
+
+        <div class="actions map-actions" id="mapActions" hidden>
+          <a class="btn btn--primary" id="mapLink" href="#" target="_blank" rel="noopener noreferrer">Google Maps</a>
+          <a class="btn btn--outline-dark" id="wazeLink" href="#" target="_blank" rel="noopener noreferrer">Waze</a>
+          <a class="btn btn--outline-dark" id="appleMapLink" href="#" target="_blank" rel="noopener noreferrer">Apple Maps</a>
+        </div>
+
+        <div class="actions actions--secondary">
+          <a class="btn btn--outline-dark" id="calendarLink" href="#" target="_blank" rel="noopener noreferrer">Add to calendar</a>
         </div>
       </section>
 

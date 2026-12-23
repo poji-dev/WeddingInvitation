@@ -5,7 +5,7 @@
    mismatches between config.js and the Apps Script backend before deploying.
    ========================================================================== */
 
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, statSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
@@ -35,8 +35,11 @@ for (const file of [
   "config.js",
   "app.js",
   "assets/favicon.svg",
+  "assets/share-preview.jpg",
+  "WHATSAPP-MESSAGE.md",
   "google-apps-script/Code.gs",
   "tools/generate-qr.mjs",
+  "tools/generate-share-preview.mjs",
 ]) {
   check("file exists: " + file, existsSync(path.join(root, file)));
 }
@@ -129,6 +132,56 @@ check("page has viewport meta (mobile friendly)", /name="viewport"/.test(html));
 check("page has a skip link", /class="skip-link"/.test(html));
 check("page ships an inline SVG favicon", existsSync(path.join(root, "assets/favicon.svg")));
 check("no external JavaScript dependencies on the page", !/<script[^>]+src="https?:/.test(html));
+
+/* ------------------- share preview / link cards (WhatsApp) -------------- */
+
+const LIVE_URL = "https://poji-dev.github.io/WeddingInvitation/";
+
+function metaContent(attr, key) {
+  const m = html.match(new RegExp(`<meta\\s+${attr}="${key}"\\s+content="([^"]*)"`));
+  return m ? m[1] : "";
+}
+
+const ogTitle = metaContent("property", "og:title");
+const ogImage = metaContent("property", "og:image");
+const ogImageSecure = metaContent("property", "og:image:secure_url");
+const twitterImage = metaContent("name", "twitter:image");
+
+check("og:title contains both names", ogTitle.includes(String(couple.groom)) && ogTitle.includes(String(couple.bride)), ogTitle);
+check("og:url points to the live invitation", metaContent("property", "og:url") === LIVE_URL);
+check("canonical link points to the live invitation", new RegExp(`<link\\s+rel="canonical"\\s+href="${LIVE_URL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`).test(html));
+check("og:image is the absolute live share-preview URL",
+  ogImage.startsWith(LIVE_URL + "assets/share-preview.jpg"), ogImage);
+check("og:image:secure_url and twitter:image use the same preview image", ogImageSecure === ogImage && twitterImage === ogImage);
+check("og:image declares type, width and height",
+  metaContent("property", "og:image:type") === "image/jpeg" &&
+  metaContent("property", "og:image:width") === "1200" &&
+  metaContent("property", "og:image:height") === "630");
+check("twitter card uses the large image layout", metaContent("name", "twitter:card") === "summary_large_image");
+check("og:image cache-buster version is present", /[?&]v=[a-f0-9]{8}/.test(ogImage), ogImage);
+
+const previewPath = path.join(root, "assets/share-preview.jpg");
+if (existsSync(previewPath)) {
+  const previewStat = statSync(previewPath);
+  check("share-preview.jpg is a reasonable size (5 KB – 300 KB WhatsApp guideline)",
+    previewStat.size >= 5 * 1024 && previewStat.size <= 300 * 1024, `${previewStat.size} bytes`);
+  const previewHex = readFileSync(previewPath).subarray(0, 3).toString("hex");
+  check("share-preview.jpg is a real JPEG", previewHex === "ffd8ff", previewHex);
+}
+
+/* --------------------------- map section ------------------------------- */
+
+check("page has a pinned Google Map iframe (id=mapEmbed)", /<iframe[^>]+id="mapEmbed"/.test(html));
+check("page has Google Maps, Waze and Apple Maps buttons",
+  /id="mapLink"/.test(html) && /id="wazeLink"/.test(html) && /id="appleMapLink"/.test(html));
+check("app.js builds a keyless Google Maps embed URL",
+  /https:\/\/www\.google\.com\/maps\?q=/.test(appSrc) && /output=embed/.test(appSrc));
+check("app.js builds Google Maps search, Waze and Apple Maps links",
+  /https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/.test(appSrc) &&
+  /https:\/\/www\.waze\.com\/ul\?q=/.test(appSrc) &&
+  /https:\/\/maps\.apple\.com\/\?q=/.test(appSrc));
+check("styles.css styles the embedded map and pending placeholder",
+  /\.map-card__frame\s*\{/.test(css) && /\.map-pending\s*\{/.test(css));
 
 /* ------------------ config.js <-> Code.gs consistency ----------------- */
 
