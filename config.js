@@ -34,7 +34,7 @@ window.WEDDING_CONFIG = {
 
   rsvp: {
     // Google Apps Script Web App URL (ends with /exec)
-    endpoint: "https://script.google.com/macros/s/AKfycbzVsoLaH0xXeuCWQDBz-pfsjFVtFeDSElaiPxOF9xOE-lO0Fm0NIyrGPNCO2pkrUSspAw/exec",
+    endpoint: "https://script.google.com/macros/s/AKfycbwJi2NSw4NAcNnaj6FouZl1q27Z0sBzoYcFmYhoxauB8PuznAQbv87hBi2uzfSHbUA8oA/exec",
 
     // TODO: RSVP closing date/time; set to "" for no deadline.
     deadlineISO: "2027-05-29T23:59:59+08:00",
