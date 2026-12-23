@@ -9,6 +9,7 @@
    - Keep the +08:00 timezone suffix on dates (Malaysia time).
    - Never put guest data or passwords in this file (it is public).
    - If you change rsvp.maxPax, also change MAX_PAX in Code.gs and redeploy.
+   - If you change rsvp.capacity, also change CAPACITY in Code.gs and redeploy.
    ========================================================================== */
 
 window.WEDDING_CONFIG = {
@@ -32,13 +33,14 @@ window.WEDDING_CONFIG = {
   },
 
   rsvp: {
-    // Paste your Google Apps Script Web App URL here (it ends with /exec).
-    endpoint: "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE",
+    // Google Apps Script Web App URL (ends with /exec)
+    endpoint: "https://script.google.com/macros/s/AKfycbzVsoLaH0xXeuCWQDBz-pfsjFVtFeDSElaiPxOF9xOE-lO0Fm0NIyrGPNCO2pkrUSspAw/exec",
 
     // TODO: RSVP closing date/time; set to "" for no deadline.
     deadlineISO: "2027-05-29T23:59:59+08:00",
 
     maxPax: 10,         // maximum guests in ONE RSVP (including the guest)
+    capacity: 500,      // TOTAL attendees allowed across all RSVPs; when reached the form closes
     allowDecline: true, // show the "Sorry, I can't make it" option
 
     // Shown only if the RSVP deadline has passed and guests still need help.

@@ -227,6 +227,11 @@
   if (!isFinite(maxPax) || maxPax < 1) maxPax = 5;
   if (maxPax > 20) maxPax = 20;
 
+  var capacity = parseInt(rsvp.capacity, 10);
+  if (!isFinite(capacity) || capacity < 1) capacity = 500;
+
+  var ENDPOINT_PATTERN = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
+
   // Fill the "number attending" dropdown
   for (var n = 1; n <= maxPax; n++) {
     var opt = document.createElement("option");
@@ -267,10 +272,21 @@
     : "Kindly let us know if you can join us.";
   setText("rsvpLead", deadlineText);
 
-  function showClosed() {
+  function showClosed(reason, options) {
+    var opts = options || {};
+    var title = "RSVP is closed";
+    var text = "Thank you to everyone who responded. If you still need to reach us, please contact us directly.";
+    if (reason === "capacity") {
+      title = "RSVP is full — " + capacity + " pax reached";
+      text = "We've reached our maximum of " + capacity + " attendees (" + capacity +
+        " pax), so the RSVP form is now closed. Thank you for your understanding.";
+    }
+
     form.hidden = true;
     if (successPanel) successPanel.hidden = true;
     if (!closedPanel) return;
+    setText("closedTitle", title);
+    setText("closedText", text);
     closedPanel.hidden = false;
     if (rsvp.contactLabel) {
       setText("rsvpContact", rsvp.contactLabel);
@@ -278,16 +294,67 @@
       var contactEl = $("rsvpContact");
       if (contactEl) contactEl.hidden = true;
     }
+    if (opts.focus === false && opts.scroll === false) return;
     try {
-      closedPanel.focus({ preventScroll: true });
-      closedPanel.scrollIntoView({
-        behavior: prefersReducedMotion() ? "auto" : "smooth",
-        block: "center",
-      });
+      if (opts.focus !== false) closedPanel.focus({ preventScroll: true });
+      if (opts.scroll !== false) {
+        closedPanel.scrollIntoView({
+          behavior: prefersReducedMotion() ? "auto" : "smooth",
+          block: "center",
+        });
+      }
     } catch (err) { /* older browsers */ }
   }
 
-  if (deadline && Date.now() > deadline.getTime()) showClosed();
+  // Ask the Apps Script backend for the public capacity status using JSONP
+  // (a script tag can read cross-origin replies that fetch() cannot).
+  var capacityCheckCount = 0;
+  function requestCapacityStatus(callback, timeoutMs) {
+    var endpoint = String(rsvp.endpoint || "").trim();
+    if (!ENDPOINT_PATTERN.test(endpoint)) {
+      if (typeof callback === "function") callback(new Error("no_endpoint"), null);
+      return;
+    }
+
+    var callbackName = "__weddingCapacity" + Date.now() + "_" + (++capacityCheckCount);
+    var script = document.createElement("script");
+    var timer = null;
+    var finished = false;
+
+    function finish(err, data) {
+      if (finished) return;
+      finished = true;
+      if (timer) clearTimeout(timer);
+      try { delete window[callbackName]; } catch (err1) { window[callbackName] = undefined; }
+      if (script.parentNode) script.parentNode.removeChild(script);
+      if (typeof callback === "function") callback(err, data);
+    }
+
+    window[callbackName] = function (data) { finish(null, data || null); };
+    script.onerror = function () { finish(new Error("capacity_check_failed"), null); };
+    script.src = endpoint +
+      "?action=capacity&callback=" + encodeURIComponent(callbackName) +
+      "&_=" + Date.now();
+    timer = setTimeout(function () { finish(new Error("capacity_check_timeout"), null); },
+      timeoutMs || 6000);
+    (document.body || document.head || document.documentElement).appendChild(script);
+  }
+
+  var deadlinePassedAtLoad = !!(deadline && Date.now() > deadline.getTime());
+  if (deadlinePassedAtLoad) {
+    showClosed("deadline", { focus: false, scroll: false });
+  } else {
+    // Close the form before guests start if the attendee limit is already reached.
+    requestCapacityStatus(function (err, data) {
+      if (err || !data) {
+        setStatus("We couldn't reach the RSVP service. Please check your connection and try again shortly.");
+        return;
+      }
+      if (data.full) {
+        showClosed("capacity", { focus: false, scroll: false });
+      }
+    }, 6000);
+  }
 
   form.querySelectorAll('input[name="attending"]').forEach(function (radio) {
     radio.addEventListener("change", function () {
@@ -310,7 +377,6 @@
   });
 
   var submitLabel = "Send RSVP";
-  var ENDPOINT_PATTERN = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
 
   function showSuccess(name, attending, pax) {
     form.hidden = true;
@@ -345,7 +411,7 @@
 
     // Catch a deadline that passed while this page was already open.
     if (deadline && Date.now() > deadline.getTime()) {
-      showClosed();
+      showClosed("deadline");
       return;
     }
 
@@ -385,28 +451,66 @@
     params.set("message", message);
     params.set("website", "");
 
+    function sendRsvp() {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Sending...";
+
+      var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var timeoutId = controller ? setTimeout(function () { controller.abort(); }, 25000) : null;
+
+      // mode "no-cors": Apps Script Web Apps do not return CORS headers, so the
+      // browser sends the form and gives us an opaque (unreadable) response.
+      fetch(endpoint, {
+        method: "POST",
+        mode: "no-cors",
+        body: params,
+        signal: controller ? controller.signal : undefined,
+      }).then(function () {
+        showSuccess(name, attending, pax);
+      }).catch(function () {
+        setStatus("We couldn't send your RSVP. Please check your connection and try again.");
+      }).then(function () {
+        if (timeoutId) clearTimeout(timeoutId);
+        submitBtn.disabled = false;
+        submitBtn.textContent = submitLabel;
+      });
+    }
+
+    // Always check the backend first. Besides enforcing the capacity, this
+    // confirms the service is reachable before we send (fetch uses no-cors, so
+    // it cannot see an HTTP error like 403/500 on its own).
     submitBtn.disabled = true;
-    submitBtn.textContent = "Sending...";
-
-    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var timeoutId = controller ? setTimeout(function () { controller.abort(); }, 25000) : null;
-
-    // mode "no-cors": Apps Script Web Apps do not return CORS headers, so the
-    // browser sends the form and gives us an opaque (unreadable) response.
-    fetch(endpoint, {
-      method: "POST",
-      mode: "no-cors",
-      body: params,
-      signal: controller ? controller.signal : undefined,
-    }).then(function () {
-      showSuccess(name, attending, pax);
-    }).catch(function () {
-      setStatus("We couldn't send your RSVP. Please check your connection and try again.");
-    }).then(function () {
-      if (timeoutId) clearTimeout(timeoutId);
-      submitBtn.disabled = false;
-      submitBtn.textContent = submitLabel;
-    });
+    submitBtn.textContent = "Checking...";
+    requestCapacityStatus(function (err, data) {
+      if (err || !data) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = submitLabel;
+        setStatus("We couldn't reach the RSVP service. Please check your connection and try again.");
+        return;
+      }
+      if (data.full) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = submitLabel;
+        if (attending === "Yes") {
+          showClosed("capacity");
+        } else {
+          // Declines are still welcome once full.
+          sendRsvp();
+        }
+        return;
+      }
+      if (attending === "Yes") {
+        var remaining = parseInt(data.remaining, 10);
+        if (isFinite(remaining) && remaining >= 0 && pax > remaining) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = submitLabel;
+          setStatus("Sorry, only " + remaining + " seat" + (remaining === 1 ? "" : "s") +
+            " remaining. Please choose " + remaining + " or fewer.");
+          return;
+        }
+      }
+      sendRsvp();
+    }, 6000);
   });
 
   var editBtn = $("editRsvpBtn");

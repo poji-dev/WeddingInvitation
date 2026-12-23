@@ -21,10 +21,15 @@ Google Apps Script Web App  ──►  private Google Sheet
 - Guests do **not** need a Google account to RSVP.
 - Only you can open the Google Sheet (it lives in your Google account).
 
-Current status: the wedding date is set to **Saturday, 14 August 2027** and
-`maxPax` is **10**. Names (`Fauzan & Aisyah`), the 11:00 AM–4:00 PM times,
-venue, RSVP deadline and hashtag are still sample placeholders — replace them in
-`config.js` before sharing the link.
+Current status: the wedding date is set to **Saturday, 14 August 2027**,
+`maxPax` is **10**, the total attendee cap (`capacity`) is **500**, and the
+Google Apps Script endpoint is already in `config.js`. The 11:00 AM–4:00 PM
+times, venue, RSVP deadline and some wording are still sample placeholders —
+replace them in `config.js` before sharing the link.
+
+> Endpoint note: the Web App URL in `config.js` only works after the Apps Script
+> is deployed with **Execute as: Me** and **Who has access: Anyone**, using the
+> latest `Code.gs`. An unauthorised URL returns Google's "Access denied" page.
 
 ---
 
@@ -42,6 +47,7 @@ Edit `config.js` directly (it is commented) or send these to have them filled in
 | Full venue address | `wedding.venueAddress` | `Jalan ..., 50480 Kuala Lumpur` |
 | RSVP closing date/time | `rsvp.deadlineISO` | `2027-07-31T23:59:59+08:00` |
 | Max people per RSVP | `rsvp.maxPax` | `10` (already set; also update `MAX_PAX` in `Code.gs`, then redeploy) |
+| Total attendee cap | `rsvp.capacity` | `500` (already set; form closes at 500; also update `CAPACITY` in `Code.gs`) |
 | Contact line when RSVP is closed | `rsvp.contactLabel` | `WhatsApp us at 012-345 6789` |
 | Google Apps Script Web App URL | `rsvp.endpoint` | `https://script.google.com/macros/s/.../exec` |
 | Optional custom wording | `copy.*` | intro, closing, success message |
@@ -89,7 +95,7 @@ You do this once in your own Google account. No coding needed — copy and paste
 | Tab | What it is |
 |---|---|
 | **RSVPs** | Raw responses (one row per guest). Column F `Name Key` is hidden and used for updates — don't delete it. |
-| **Summary** | Live totals: total responses, attending households, declined, **total attending**, buffer seats (10%), suggested seats to reserve. |
+| **Summary** | Live totals: total responses, attending households, declined, **total attending**, buffer seats (10%), suggested seats to reserve, capacity (500) and **seats remaining**. |
 | **Budget** | Budget tracker. `Guest meals` and `Reserve meals` pull the confirmed counts from **Summary** automatically. |
 
 If `setup` shows an error about authorization, run it once more and complete the
@@ -111,6 +117,13 @@ in **RSVPs**.
 4. Click **Deploy**. Authorize again if prompted.
 5. Copy the **Web app URL** shown (it ends with `/exec`). It looks like:
    `https://script.google.com/macros/s/AKfycb.../exec`
+6. Quick check (important): open that URL in a **private/incognito window**.
+   You should see JSON like `{"ok":true,"service":"wedding-rsvp"}` — if you see
+   Google's **"Access denied / You need access"** page, the deployment access is
+   not public yet. Go back to **Deploy → Manage deployments → edit (pencil)** and
+   confirm **Execute as: Me**, **Who has access: Anyone**, then **Deploy**.
+   With the latest `Code.gs`, opening `<your-url>?action=capacity&callback=test`
+   should show `test({"ok":true,"full":false,"capacity":500,"remaining":500});`.
 
 ### 2.5 Connect the page to the backend
 
@@ -127,9 +140,15 @@ URL matches the Apps Script pattern (`https://script.google.com/macros/s/.../exe
 
 Saving in the editor is not enough for the live Web App. Go to
 **Deploy → Manage deployments → (pencil icon) → Version: New version → Deploy**.
-The URL stays the same. If you change `MAX_PAX` or `DEADLINE_ISO` in
-`Code.gs`, also update `rsvp.maxPax` / `rsvp.deadlineISO` in `config.js` so the
-page and backend agree (the test suite checks this).
+The URL stays the same. If you change `MAX_PAX`, `CAPACITY` or `DEADLINE_ISO`
+in `Code.gs`, also update `rsvp.maxPax`, `rsvp.capacity` / `rsvp.deadlineISO` in
+`config.js` so the page and backend agree (the test suite checks this).
+
+> **Updating an older deployment for the 500-attendee cap:** replace the code
+> with the latest `Code.gs`, **Save**, run **`setup`** again (adds Capacity and
+> Seats remaining rows to **Summary**), then **Deploy → Manage deployments →
+> edit → Version: New version → Deploy**. Old versions ignore the cap and the
+> capacity check.
 
 ---
 
@@ -156,15 +175,26 @@ response (e.g. name `TEST Guest`, 2 people). Check:
   `Guest meals` line becomes `Total attending × 35`.
 - Delete the `TEST Guest` row afterwards so it doesn't inflate your real numbers.
 
-`npm test` reports warnings while sample details/endpoint are still in
-`config.js`; that is expected. All checks should pass (`Failed: 0`).
+`npm test` reports a warning while sample venue/wording placeholders remain in
+`config.js`; that is expected until the final details are filled in. All checks
+should pass (`Failed: 0`). The tests include the 500-attendee cap: reaching it
+exactly is allowed, going over is rejected, and reductions/declines still work.
+
+The page checks the backend (capacity status via JSONP) when it loads and again
+just before sending any RSVP. When the total reaches 500, the form is replaced
+by **"RSVP is full — 500 pax reached"** with a message that the 500 attendee
+limit has been reached. If fewer than 500 seats remain and a guest selects more
+people than are left, the page asks them to choose a smaller number before
+sending. If the backend cannot be reached (for example Google returns
+"Access denied"), the page shows an error instead of a thank-you. The backend
+enforces the same limit even if an old page stays open.
 
 > Note: the browser sends the RSVP in `no-cors` mode because Google Apps Script
 > does not return CORS headers. That means the page cannot read backend error
-> details: if you see the "Thank you" panel but no row appears in the Sheet,
-> check that the deployment access is **Anyone**, that you deployed a **New
-> version** after edits, and look at **Executions** in the Apps Script editor
-> for errors. Prevent duplicate test rows by using the same name.
+> details after a POST: if you see the "Thank you" panel but no row appears in
+> the Sheet, check that the deployment access is **Anyone**, that you deployed a
+> **New version** after edits, and look at **Executions** in the Apps Script
+> editor for errors. Prevent duplicate test rows by using the same name.
 
 ---
 

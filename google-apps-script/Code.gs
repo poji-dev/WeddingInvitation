@@ -16,7 +16,7 @@
    6. Make a test RSVP on your page and confirm a new row appears in "RSVPs".
 
    IMPORTANT:
-   - Keep MAX_PAX and DEADLINE_ISO matching config.js.
+   - Keep MAX_PAX, CAPACITY and DEADLINE_ISO matching config.js.
    - After changing this file, deploy again: Deploy > Manage deployments >
      edit (pencil) > Version: New version > Deploy. The URL stays the same.
    - This script only writes to the Sheet you created; no data goes elsewhere.
@@ -33,6 +33,7 @@ var CONFIG = {
   TIMEZONE: "Asia/Kuala_Lumpur",
 
   MAX_PAX: 10,                                // must match rsvp.maxPax in config.js
+  CAPACITY: 500,                              // total attendees across ALL RSVPs (must match rsvp.capacity)
   DEADLINE_ISO: "2027-05-29T23:59:59+08:00",  // must match rsvp.deadlineISO in config.js
   MAX_NAME_LENGTH: 80,
   MAX_MESSAGE_LENGTH: 500,
@@ -65,7 +66,28 @@ function setup() {
    WEB APP ENTRY POINTS
    ---------------------------------------------------------------------------- */
 
-function doGet() {
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+
+  // Public capacity check used by the invitation page (JSONP) so the form can
+  // close as soon as the total reaches CAPACITY. Also works as plain JSON.
+  if (p.action === "capacity") {
+    var attending = getTotalAttending_();
+    var status = {
+      ok: true,
+      full: attending >= CONFIG.CAPACITY,
+      capacity: CONFIG.CAPACITY,
+      remaining: Math.max(0, CONFIG.CAPACITY - attending)
+    };
+    var callback = String(p.callback || "").trim();
+    if (/^[A-Za-z_$][0-9A-Za-z_$]{0,63}$/.test(callback)) {
+      return ContentService
+        .createTextOutput(callback + "(" + JSON.stringify(status) + ");")
+        .setMimeType(ContentService.MimeType.JAVASCRIPT);
+    }
+    return json_(status);
+  }
+
   // Health check only — never exposes guest data.
   return json_({ ok: true, service: "wedding-rsvp" });
 }
@@ -117,16 +139,26 @@ function doPost(e) {
       var sheet = ensureRsvpSheet_(ss);
       var key = name.toLowerCase();
       var targetRow = 0;
+      var otherAttending = 0;
 
       var lastRow = sheet.getLastRow();
       if (lastRow >= 2) {
-        var keys = sheet.getRange(2, 6, lastRow - 1, 1).getValues();
-        for (var i = 0; i < keys.length; i++) {
-          if (String(keys[i][0]).trim().toLowerCase() === key) {
-            targetRow = i + 2;
-            break;
+        var rows = sheet.getRange(2, 1, lastRow - 1, 6).getValues();
+        for (var i = 0; i < rows.length; i++) {
+          var rowKey = String(rows[i][5]).trim().toLowerCase();
+          if (rowKey === key) {
+            targetRow = i + 2; // same guest updates this row; old pax is replaced
+          } else {
+            var rowPax = Number(rows[i][3]);
+            if (isFinite(rowPax) && rowPax > 0) otherAttending += rowPax;
           }
         }
+      }
+
+      // Enforce the total-attendee limit. Declines (pax 0) and reductions that
+      // keep the total at or under CAPACITY are still allowed once full.
+      if (pax > 0 && otherAttending + pax > CONFIG.CAPACITY) {
+        return json_({ ok: false, error: "full" });
       }
 
       var now = new Date();
@@ -206,26 +238,29 @@ function buildSummarySheet_(ss) {
     ["Total attending", "=SUM(" + rsvpRef + "!D2:D)"],
     ["Buffer seats (" + Math.round(CONFIG.BUFFER_RATE * 100) + "%)",
       "=ROUNDUP(B7*" + CONFIG.BUFFER_RATE + ",0)"],
-    ["Suggested seats to reserve", "=B7+B8"]
+    ["Suggested seats to reserve", "=B7+B8"],
+    ["Capacity (max attendees)", CONFIG.CAPACITY],
+    ["Seats remaining", "=MAX(0,B10-B7)"]
   ];
   sheet.getRange(4, 1, metrics.length, 2).setValues(metrics);
   sheet.getRange(4, 1, metrics.length, 1).setFontWeight("bold");
   sheet.getRange(4, 2, metrics.length, 1).setHorizontalAlignment("center").setNumberFormat("0");
 
-  // Emphasise the two headline numbers.
+  // Emphasise the headline numbers and the capacity rows.
   sheet.getRange("A7:B7").setBackground("#f7f1e5").setFontWeight("bold");
   sheet.getRange("A9:B9").setBackground("#e8f0ea").setFontWeight("bold");
+  sheet.getRange("A10:B11").setBackground("#f7f1e5").setFontWeight("bold");
 
-  sheet.getRange("A11").setValue("Last refreshed").setFontStyle("italic").setFontColor("#625d51");
-  sheet.getRange("B11").setFormula("=NOW()")
+  sheet.getRange("A13").setValue("Last refreshed").setFontStyle("italic").setFontColor("#625d51");
+  sheet.getRange("B13").setFormula("=NOW()")
     .setNumberFormat("yyyy-mm-dd hh:mm:ss").setFontColor("#625d51");
 
-  sheet.getRange("A13").setValue(
+  sheet.getRange("A15").setValue(
     "Updates automatically as RSVPs arrive. Only you can open this file. " +
-    "The Budget tab uses \"Total attending\" and \"Buffer seats\" from here."
+    "The Budget tab uses \"Total attending\" (B7) and \"Buffer seats\" (B8) from here."
   ).setFontStyle("italic").setFontColor("#625d51").setWrap(true);
-  sheet.getRange("A13:C15").merge();
-  sheet.setRowHeight(13, 30);
+  sheet.getRange("A15:C17").merge();
+  sheet.setRowHeight(15, 30);
 }
 
 function buildBudgetSheet_(ss) {
@@ -338,6 +373,21 @@ function getSpreadsheet_() {
     );
   }
   return ss;
+}
+
+function getTotalAttending_() {
+  var ss = getSpreadsheet_();
+  var sheet = ss.getSheetByName(CONFIG.RSVP_SHEET);
+  if (!sheet) return 0;
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return 0;
+  var values = sheet.getRange(2, 4, lastRow - 1, 1).getValues(); // column D
+  var total = 0;
+  for (var i = 0; i < values.length; i++) {
+    var n = Number(values[i][0]);
+    if (isFinite(n) && n > 0) total += n;
+  }
+  return total;
 }
 
 function cleanName_(value) {

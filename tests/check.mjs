@@ -85,6 +85,9 @@ check("config.wedding.endISO is a valid date after start", !isNaN(end.getTime())
 const maxPax = Number(rsvp.maxPax);
 check("config.rsvp.maxPax is a whole number 1–20", Number.isInteger(maxPax) && maxPax >= 1 && maxPax <= 20);
 
+const capacity = Number(rsvp.capacity);
+check("config.rsvp.capacity is a whole number of at least 1", Number.isInteger(capacity) && capacity >= 1);
+
 if (rsvp.deadlineISO) {
   const deadline = new Date(rsvp.deadlineISO);
   check("config.rsvp.deadlineISO is a valid date", !isNaN(deadline.getTime()));
@@ -138,6 +141,11 @@ const gasDeadline = gas.match(/DEADLINE_ISO:\s*"([^"]*)"/);
 check("Code.gs DEADLINE_ISO matches config.js rsvp.deadlineISO",
   !!gasDeadline && gasDeadline[1] === String(rsvp.deadlineISO || ""),
   gasDeadline ? `Code.gs=${gasDeadline[1]}, config.js=${rsvp.deadlineISO}` : "DEADLINE_ISO not found in Code.gs");
+
+const gasCapacity = gas.match(/CAPACITY:\s*(\d+)/);
+check("Code.gs CAPACITY matches config.js rsvp.capacity",
+  !!gasCapacity && Number(gasCapacity[1]) === capacity,
+  gasCapacity ? `Code.gs=${gasCapacity[1]}, config.js=${capacity}` : "CAPACITY not found in Code.gs");
 
 for (const fn of ["setup", "doGet", "doPost", "ensureRsvpSheet_", "buildSummarySheet_", "buildBudgetSheet_", "json_"]) {
   check("Code.gs defines " + fn, new RegExp("function\\s+" + fn + "\\s*\\(").test(gas));
@@ -269,7 +277,7 @@ function makeGasSandbox() {
       flush() {},
     },
     ContentService: {
-      MimeType: { JSON: "application/json" },
+      MimeType: { JSON: "application/json", JAVASCRIPT: "application/javascript" },
       createTextOutput(text) {
         return { text, mime: "", setMimeType(m) { this.mime = m; return this; } };
       },
@@ -305,6 +313,9 @@ try {
     summaryText.includes("COUNTA('RSVPs'!B2:B)") && summaryText.includes("SUM('RSVPs'!D2:D)"));
   check("Summary has the 10% buffer seats formula at B8 and suggested seats at B9",
     summarySheet.data[7][1] === "=ROUNDUP(B7*0.1,0)" && summarySheet.data[8][1] === "=B7+B8");
+  check("Summary shows capacity at B10 and remaining seats formula at B11",
+    summarySheet.data[9][0] === "Capacity (max attendees)" && summarySheet.data[9][1] === capacity &&
+    summarySheet.data[10][1] === "=MAX(0,B10-B7)");
   check("Budget guest meals formula references Summary total attending and per-pax cost",
     budgetText.includes("'Summary'!$B$7*$B$3"));
   check("Budget reserve meals formula references Summary buffer seats and per-pax cost",
@@ -316,6 +327,19 @@ try {
 
   const health = JSON.parse(mock.gas.doGet().text);
   check("doGet returns only a health check", health.ok === true && health.service === "wedding-rsvp" && !("rows" in health));
+
+  const capJson = JSON.parse(mock.gas.doGet({ parameter: { action: "capacity" } }).text);
+  check("doGet capacity reports full=false, capacity and remaining before any RSVPs",
+    capJson.ok === true && capJson.full === false && capJson.capacity === capacity &&
+    capJson.remaining === capacity && !("rows" in capJson));
+
+  const jsonp = mock.gas.doGet({ parameter: { action: "capacity", callback: "myCallback" } });
+  check("doGet capacity supports JSONP with a valid callback",
+    /^myCallback\(\{.*\}\);$/.test(jsonp.text) && jsonp.mime === "application/javascript" && jsonp.text.includes('"full":false'));
+
+  const badCb = mock.gas.doGet({ parameter: { action: "capacity", callback: "alert(1)//" } });
+  check("invalid JSONP callback falls back to plain JSON (no injection)",
+    badCb.text.startsWith("{") && !badCb.text.includes("alert"));
 
   function post(params) {
     return JSON.parse(mock.gas.doPost({ parameter: params }).text);
@@ -363,6 +387,59 @@ try {
   mock.gas.CONFIG.DEADLINE_ISO = savedDeadline;
 } catch (err) {
   failures.push("Code.gs mock run failed: " + err.stack);
+}
+
+/* --------------------------- capacity limit --------------------------- */
+
+try {
+  const capMock = makeGasSandbox();
+  capMock.gas.setup();
+  capMock.gas.CONFIG.CAPACITY = 5;
+  capMock.gas.CONFIG.DEADLINE_ISO = "2099-12-31T23:59:59+08:00";
+  const capSheet = capMock.sheets.find((s) => s.name === "RSVPs");
+  const capPost = (params) => JSON.parse(capMock.gas.doPost({ parameter: params }).text);
+
+  let cres = capPost({ name: "Guest A", attending: "Yes", pax: "4", message: "", website: "" });
+  check("capacity: first guest accepted", cres.ok === true);
+  cres = capPost({ name: "Guest B", attending: "Yes", pax: "1", message: "", website: "" });
+  check("capacity: reaching the limit exactly is allowed", cres.ok === true);
+
+  const fullInfo = JSON.parse(capMock.gas.doGet({ parameter: { action: "capacity" } }).text);
+  check("capacity: status reports full=true and remaining=0 at the limit",
+    fullInfo.full === true && fullInfo.capacity === 5 && fullInfo.remaining === 0);
+
+  cres = capPost({ name: "Guest C", attending: "Yes", pax: "1", message: "", website: "" });
+  check("capacity: new attendee over the limit is rejected",
+    cres.ok === false && cres.error === "full" && capSheet.getLastRow() === 3);
+
+  cres = capPost({ name: "Guest A", attending: "Yes", pax: "5", message: "", website: "" });
+  check("capacity: increasing own pax beyond the limit is rejected",
+    cres.ok === false && cres.error === "full" && capSheet.data[1][3] === 4);
+
+  cres = capPost({ name: "Guest C", attending: "No", pax: "1", message: "", website: "" });
+  check("capacity: declines are still accepted when full",
+    cres.ok === true && capSheet.getLastRow() === 4 && capSheet.data[3][3] === 0);
+
+  cres = capPost({ name: "Guest A", attending: "Yes", pax: "3", message: "", website: "" });
+  check("capacity: reducing pax of an attending guest is allowed",
+    cres.ok === true && cres.updated === true && capSheet.data[1][3] === 3);
+
+  const afterFree = JSON.parse(capMock.gas.doGet({ parameter: { action: "capacity" } }).text);
+  check("capacity: status is no longer full after seats are freed (remaining=1)",
+    afterFree.full === false && afterFree.remaining === 1 && capSheet.getLastRow() === 4);
+
+  cres = capPost({ name: "Guest D", attending: "Yes", pax: "1", message: "", website: "" });
+  check("capacity: freed seat can be taken by another guest", cres.ok === true);
+
+  cres = capPost({ name: "Guest E", attending: "Yes", pax: "1", message: "", website: "" });
+  check("capacity: no further attendee is accepted after the seat is refilled",
+    cres.ok === false && cres.error === "full");
+
+  cres = capPost({ name: "Guest C", attending: "Yes", pax: "1", message: "", website: "" });
+  check("capacity: a declined guest cannot switch to Yes when full",
+    cres.ok === false && cres.error === "full");
+} catch (err) {
+  failures.push("Capacity mock run failed: " + err.stack);
 }
 
 /* -------------------------------- report ------------------------------ */
