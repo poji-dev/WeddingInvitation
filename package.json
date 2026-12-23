@@ -1,0 +1,15 @@
+{
+  "name": "wedding-invitation",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Static wedding invitation with RSVP form (Google Apps Script backend) and QR code generator.",
+  "scripts": {
+    "test": "node tests/check.mjs",
+    "preview": "node tests/serve.mjs",
+    "qr": "node tools/generate-qr.mjs"
+  },
+  "devDependencies": {
+    "qrcode": "^1.5.4"
+  }
+}

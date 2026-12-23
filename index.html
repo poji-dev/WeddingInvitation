@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wedding Invitation</title>
+  <meta name="description" content="We are getting married! Open our invitation for the details and to RSVP.">
+  <meta name="theme-color" content="#1f3d2f">
+  <meta property="og:title" content="Wedding Invitation">
+  <meta property="og:description" content="We are getting married! Open our invitation for the details and to RSVP.">
+  <meta property="og:type" content="website">
+  <script>document.documentElement.classList.add("js");</script>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#rsvp">Skip to RSVP</a>
+
+  <div class="page">
+    <!-- ============================== HERO ============================== -->
+    <header class="hero" id="top">
+      <svg class="sprig sprig--tl" viewBox="0 0 160 240" fill="none" aria-hidden="true">
+        <path d="M12 232 C 48 186, 70 128, 92 62 C 98 44, 108 28, 122 10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M53 172 C 30 168, 18 150, 16 128 C 38 132, 54 148, 53 172 Z" fill="currentColor" opacity=".5"/>
+        <path d="M68 133 C 92 128, 108 112, 112 90 C 88 94, 70 110, 68 133 Z" fill="currentColor" opacity=".4"/>
+        <path d="M76 106 C 56 100, 46 85, 44 66 C 64 71, 77 86, 76 106 Z" fill="currentColor" opacity=".45"/>
+        <path d="M94 68 C 114 62, 126 48, 128 30 C 110 36, 96 49, 94 68 Z" fill="currentColor" opacity=".38"/>
+        <path d="M90 52 C 72 47, 64 34, 63 18 C 80 23, 90 36, 90 52 Z" fill="currentColor" opacity=".4"/>
+        <circle cx="122" cy="10" r="3" fill="currentColor"/>
+      </svg>
+      <svg class="sprig sprig--br" viewBox="0 0 160 240" fill="none" aria-hidden="true">
+        <path d="M12 232 C 48 186, 70 128, 92 62 C 98 44, 108 28, 122 10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M53 172 C 30 168, 18 150, 16 128 C 38 132, 54 148, 53 172 Z" fill="currentColor" opacity=".5"/>
+        <path d="M68 133 C 92 128, 108 112, 112 90 C 88 94, 70 110, 68 133 Z" fill="currentColor" opacity=".4"/>
+        <path d="M76 106 C 56 100, 46 85, 44 66 C 64 71, 77 86, 76 106 Z" fill="currentColor" opacity=".45"/>
+        <path d="M94 68 C 114 62, 126 48, 128 30 C 110 36, 96 49, 94 68 Z" fill="currentColor" opacity=".38"/>
+        <path d="M90 52 C 72 47, 64 34, 63 18 C 80 23, 90 36, 90 52 Z" fill="currentColor" opacity=".4"/>
+        <circle cx="122" cy="10" r="3" fill="currentColor"/>
+      </svg>
+
+      <div class="hero__arch reveal">
+        <p class="eyebrow">We are getting married</p>
+        <p class="hero__intro" id="heroIntro"></p>
+        <h1 class="hero__names">
+          <span id="groomName">Groom</span>
+          <span class="amp" aria-hidden="true">&amp;</span>
+          <span id="brideName">Bride</span>
+        </h1>
+        <div class="divider" aria-hidden="true">
+          <svg viewBox="0 0 220 24" fill="none">
+            <path d="M2 12 H88" stroke="currentColor" stroke-width="1"/>
+            <path d="M132 12 H218" stroke="currentColor" stroke-width="1"/>
+            <path d="M110 3 L119 12 L110 21 L101 12 Z" stroke="currentColor" stroke-width="1"/>
+            <circle cx="110" cy="12" r="2.2" fill="currentColor"/>
+          </svg>
+        </div>
+        <p class="hero__date" id="heroDate"></p>
+        <p class="hero__venue" id="heroVenue"></p>
+        <a class="btn btn--primary hero__cta" href="#rsvp" id="heroCta">RSVP</a>
+      </div>
+
+      <a class="scroll-cue" href="#details" aria-label="See wedding details">
+        <span>Details</span>
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+    </header>
+
+    <main>
+      <!-- ============================== DETAILS ============================== -->
+      <section class="section details reveal" id="details" aria-labelledby="detailsTitle">
+        <p class="section__eyebrow">Save the date</p>
+        <h2 class="section__title" id="detailsTitle">When &amp; Where</h2>
+        <div class="divider" aria-hidden="true">
+          <svg viewBox="0 0 220 24" fill="none">
+            <path d="M2 12 H88" stroke="currentColor" stroke-width="1"/>
+            <path d="M132 12 H218" stroke="currentColor" stroke-width="1"/>
+            <path d="M110 3 L119 12 L110 21 L101 12 Z" stroke="currentColor" stroke-width="1"/>
+            <circle cx="110" cy="12" r="2.2" fill="currentColor"/>
+          </svg>
+        </div>
+
+        <div class="details__grid">
+          <article class="detail-card">
+            <div class="detail-card__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </div>
+            <h3 class="detail-card__label">The Celebration</h3>
+            <p class="detail-card__main" id="detailDate"></p>
+            <p class="detail-card__sub" id="detailTime"></p>
+          </article>
+          <article class="detail-card">
+            <div class="detail-card__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="10" r="2.5" stroke="currentColor" stroke-width="1.5"/></svg>
+            </div>
+            <h3 class="detail-card__label">The Venue</h3>
+            <p class="detail-card__main" id="venueName"></p>
+            <p class="detail-card__sub" id="venueAddress"></p>
+          </article>
+        </div>
+
+        <div class="actions">
+          <a class="btn btn--primary" id="mapLink" href="#" target="_blank" rel="noopener">Open in Google Maps</a>
+          <a class="btn btn--outline-dark" id="calendarLink" href="#" target="_blank" rel="noopener">Add to calendar</a>
+        </div>
+      </section>
+
+      <!-- ============================== COUNTDOWN ============================== -->
+      <section class="countdown-section reveal" aria-label="Countdown to the wedding">
+        <div class="countdown-section__inner">
+          <p class="section__eyebrow section__eyebrow--light">Counting down to the big day</p>
+          <div class="countdown" id="countdown" role="timer" aria-live="off">
+            <div class="countdown__item"><span class="countdown__num" id="cdDays">0</span><span class="countdown__label">Days</span></div>
+            <div class="countdown__sep" aria-hidden="true">:</div>
+            <div class="countdown__item"><span class="countdown__num" id="cdHours">00</span><span class="countdown__label">Hours</span></div>
+            <div class="countdown__sep" aria-hidden="true">:</div>
+            <div class="countdown__item"><span class="countdown__num" id="cdMinutes">00</span><span class="countdown__label">Minutes</span></div>
+            <div class="countdown__sep" aria-hidden="true">:</div>
+            <div class="countdown__item"><span class="countdown__num" id="cdSeconds">00</span><span class="countdown__label">Seconds</span></div>
+          </div>
+          <p class="countdown__done" id="countdownDone" hidden></p>
+        </div>
+      </section>
+
+      <!-- ============================== RSVP ============================== -->
+      <section class="section rsvp reveal" id="rsvp" aria-labelledby="rsvpTitle">
+        <p class="section__eyebrow">Will you join us?</p>
+        <h2 class="section__title" id="rsvpTitle">RSVP</h2>
+        <div class="divider" aria-hidden="true">
+          <svg viewBox="0 0 220 24" fill="none">
+            <path d="M2 12 H88" stroke="currentColor" stroke-width="1"/>
+            <path d="M132 12 H218" stroke="currentColor" stroke-width="1"/>
+            <path d="M110 3 L119 12 L110 21 L101 12 Z" stroke="currentColor" stroke-width="1"/>
+            <circle cx="110" cy="12" r="2.2" fill="currentColor"/>
+          </svg>
+        </div>
+        <p class="rsvp__lead" id="rsvpLead"></p>
+
+        <div class="rsvp__card">
+          <form id="rsvpForm" novalidate>
+            <div class="field">
+              <label for="guestName">Your name</label>
+              <input id="guestName" name="name" type="text" autocomplete="name" maxlength="80" required placeholder="Your full name">
+              <p class="field__error" id="nameError" aria-live="polite"></p>
+            </div>
+
+            <fieldset class="field">
+              <legend>Can you make it?</legend>
+              <div class="segmented">
+                <label class="segmented__option">
+                  <input type="radio" name="attending" value="Yes" checked>
+                  <span>Yes, I'll be there</span>
+                </label>
+                <label class="segmented__option" id="declineOption">
+                  <input type="radio" name="attending" value="No">
+                  <span>Sorry, I can't make it</span>
+                </label>
+              </div>
+            </fieldset>
+
+            <div class="field" id="paxField">
+              <label for="guestPax">Number attending <span class="hint">(including you)</span></label>
+              <select id="guestPax" name="pax"></select>
+              <p class="field__error" id="paxError" aria-live="polite"></p>
+            </div>
+
+            <div class="field">
+              <label for="guestMessage">Message for us <span class="hint">(optional)</span></label>
+              <textarea id="guestMessage" name="message" rows="3" maxlength="500" placeholder="A short note or doa..."></textarea>
+            </div>
+
+            <!-- Honeypot: invisible to humans, bots tend to fill it in -->
+            <div class="hp" aria-hidden="true">
+              <label for="website">Website</label>
+              <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+            </div>
+
+            <button type="submit" class="btn btn--primary btn--block" id="rsvpSubmit">Send RSVP</button>
+            <p class="form__status" id="formStatus" role="status" aria-live="polite"></p>
+            <p class="form__privacy">We'll only use your name and number of guests to plan our wedding.</p>
+          </form>
+
+          <div class="rsvp__success" id="rsvpSuccess" tabindex="-1" hidden>
+            <div class="success-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 12.5l3 3 6-6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <h3 id="successTitle">Thank you!</h3>
+            <p id="successText"></p>
+            <button type="button" class="btn btn--ghost" id="editRsvpBtn">Change my response</button>
+          </div>
+
+          <div class="rsvp__closed" id="rsvpClosed" tabindex="-1" hidden>
+            <h3>RSVP is closed</h3>
+            <p>Thank you to everyone who responded. If you still need to reach us, please contact us directly.</p>
+            <p id="rsvpContact"></p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ============================== FOOTER ============================== -->
+    <footer class="footer">
+      <div class="divider divider--light" aria-hidden="true">
+        <svg viewBox="0 0 220 24" fill="none">
+          <path d="M2 12 H88" stroke="currentColor" stroke-width="1"/>
+          <path d="M132 12 H218" stroke="currentColor" stroke-width="1"/>
+          <path d="M110 3 L119 12 L110 21 L101 12 Z" stroke="currentColor" stroke-width="1"/>
+          <circle cx="110" cy="12" r="2.2" fill="currentColor"/>
+        </svg>
+      </div>
+      <p class="footer__names" id="footerNames"></p>
+      <p class="footer__closing" id="footerClosing"></p>
+      <p class="footer__hashtag" id="footerHashtag"></p>
+    </footer>
+  </div>
+
+  <noscript>
+    <p style="padding:24px;text-align:center;font-family:Arial,sans-serif">Please enable JavaScript to view our invitation and send your RSVP.</p>
+  </noscript>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

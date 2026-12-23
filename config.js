@@ -1,0 +1,54 @@
+/* ============================================================================
+   WEDDING INVITATION — EDIT THIS FILE
+   ----------------------------------------------------------------------------
+   All names, dates and wording shown on the page come from here.
+   The values below are SAMPLES / PLACEHOLDERS — replace them with your real
+   details, then commit + push (GitHub Pages updates in about a minute).
+
+   Tips:
+   - Keep the +08:00 timezone suffix on dates (Malaysia time).
+   - Never put guest data or passwords in this file (it is public).
+   - If you change rsvp.maxPax, also change MAX_PAX in Code.gs and redeploy.
+   ========================================================================== */
+
+window.WEDDING_CONFIG = {
+  couple: {
+    groom: "Fauzan",                 // TODO: replace (sample placeholder)
+    bride: "Afiqah",                 // TODO: replace (sample placeholder)
+    hashtag: "#FauzanAndAfiqah",     // optional; set to "" to hide
+  },
+
+  wedding: {
+    // TODO: replace with your real start/end time (Malaysia offset +08:00)
+    dateISO: "2027-08-14T11:00:00+08:00", // date confirmed: Saturday, 14 August 2027
+    // Used only for the "Add to calendar" link
+    endISO: "2027-08-14T16:00:00+08:00",
+    timeZone: "Asia/Kuala_Lumpur",
+
+    venueName: "Dewan Perkahwinan [Nama Dewan]",          // TODO
+    venueAddress: "[Alamat penuh dewan], [Poskod] [Bandar], [Negeri]", // TODO
+    mapQuery: "",      // optional custom search text; "" = venueName + venueAddress
+    mapUrl: "",        // optional direct Google Maps URL; "" = auto search link
+  },
+
+  rsvp: {
+    // Paste your Google Apps Script Web App URL here (it ends with /exec).
+    endpoint: "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE",
+
+    // TODO: RSVP closing date/time; set to "" for no deadline.
+    deadlineISO: "2027-05-29T23:59:59+08:00",
+
+    maxPax: 10,         // maximum guests in ONE RSVP (including the guest)
+    allowDecline: true, // show the "Sorry, I can't make it" option
+
+    // Shown only if the RSVP deadline has passed and guests still need help.
+    contactLabel: "",   // e.g. "WhatsApp Fauzan at 012-345 6789"
+  },
+
+  copy: {
+    intro: "Together with our families, we joyfully invite you to celebrate our wedding",
+    heroCta: "RSVP",
+    closing: "We can't wait to celebrate this special day with you.",
+    successMessage: "We can't wait to celebrate with you!", // shown after a guest says Yes
+  },
+};
