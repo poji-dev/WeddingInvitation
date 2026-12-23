@@ -200,48 +200,26 @@ enforces the same limit even if an old page stays open.
 
 ## 4. Publish on GitHub Pages
 
-The site is meant for this public repository:
+The site lives in this public repository:
 
 **<https://github.com/poji-dev/WeddingInvitation>**
 
-At the time of writing it contains only a starter `README.md`, and GitHub Pages
-is not enabled yet. The final URL will be:
+and is published at:
 
 **<https://poji-dev.github.io/WeddingInvitation/>**
 
-> **Access note:** the GitHub CLI on this machine is signed in as
-> `FauzanXDeveloper`, which currently has **read-only** access to
-> `poji-dev/WeddingInvitation`. To let this machine push, the `poji-dev` owner
-> must add `FauzanXDeveloper` as a collaborator with **Write** access
-> (repo → **Settings → Collaborators → Add people**), or run the push while
-> signed in as `poji-dev`.
+The site files are already pushed to `main`. GitHub Pages has to be switched on
+once by the repository owner/admin:
 
-Initial publish from the `wedding-invitation` folder (only after write access
-is available):
+1. Open **repo → Settings → Pages**.
+2. Under **Build and deployment → Source**, choose **Deploy from a branch**.
+3. Set **Branch** to `main` and the folder to `/ (root)`.
+4. Click **Save**.
 
-```powershell
-git init -b main
-git remote add origin https://github.com/poji-dev/WeddingInvitation.git
-git fetch origin
-git reset --soft origin/main        # build on top of the repo's starter commit
-git add -A
-# Only needed if Git says "Author identity unknown":
-git config user.name "Your Name"
-git config user.email "you@example.com"
-git commit -m "Wedding invitation and RSVP"
-git push -u origin main
-```
+A write collaborator can push code but cannot enable Pages, so this step must be
+done while signed in as the owner (`poji-dev`) or another admin.
 
-Then turn on Pages for the `main` branch:
-
-```powershell
-'{"source":{"branch":"main","path":"/"}}' | gh api --method POST repos/poji-dev/WeddingInvitation/pages --input -
-```
-
-(Or use the website: repo → **Settings → Pages → Build and deployment →
-Deploy from a branch → Branch: `main` / `(root)` → Save**.)
-
-Wait about a minute, then the invitation is at
+Wait about a minute after saving, then the invitation is at
 **<https://poji-dev.github.io/WeddingInvitation/>**.
 
 The repo is public because GitHub Pages requires a public repo on the free plan.
